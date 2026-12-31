@@ -1,6 +1,12 @@
 # Microsoft Store listing
 
-Everything Partner Center asks for, ready to paste. Upload `Joya-layoutfixer-Store.msix` from the release build.
+Everything Partner Center asks for, ready to paste. Build the package with the identity Partner Center gave the app:
+
+```powershell
+store\build-msix.ps1 -Version 2.2.0 -IdentityName 'GalSasson.Joya-layoutfixer' -Publisher 'CN=DE9B8EF0-4BC5-4135-9DC6-66289E881565' -PublisherDisplayName 'Gal Sasson'
+```
+
+The Store ID is `9P5J71MZL0RK`.
 
 | Field | Value |
 |---|---|
@@ -66,4 +72,4 @@ Joya-layoutfixer is a Win32 desktop app built with .NET. Its one function is to 
 3. Open Notepad with the English keyboard active, type `akuo` and press Space. The text becomes `שלום` and the keyboard switches to Hebrew.
 4. Press Backspace right after a fix to undo it.
 
-The app listens to the keyboard only to do this. It has no network code and saves no typed text. No sign-in is needed.
+The app listens to the keyboard only to do this. It has no network code and no log of what is typed. The only words it stores, on this computer only, are the ones the user undid or converted by hand; they can be seen and removed in the app window. No sign-in is needed.
