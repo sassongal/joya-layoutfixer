@@ -1,5 +1,7 @@
 // The same check inside real programs: Windows Terminal, Cursor and Chrome. Each opens its own new window and closes it.
-// Names: terminal, console, cursor, browser, addressbar, and editor:<kind> for the kinds in tests/editors.html.
+// Names: terminal, console, cursor, browser, addressbar, word, excel, whatsapp, and editor:<kind> for the kinds in tests/editors.html.
+// Word and Excel run as new copies with an empty document that is thrown away. In WhatsApp only the search box is used, so no chat
+// sees anything.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -50,6 +52,22 @@ internal static class OtherApps
             string shell = $"powershell -NoProfile -ExecutionPolicy Bypass -File \"{script}\"";
             Process.Start(which == "console" ? new ProcessStartInfo("conhost.exe", shell) : new ProcessStartInfo("wt.exe", $"-w new --title {marker} --suppressApplicationTitle {shell}") { UseShellExecute = true });
         }
+        dynamic? office = null, document = null;
+        if (which is "word" or "excel")
+        {
+            office = Activator.CreateInstance(System.Type.GetTypeFromProgID(which == "word" ? "Word.Application" : "Excel.Application") ?? throw new Exception("not installed"));
+            office!.Visible = true;
+            document = which == "word" ? office.Documents.Add() : office.Workbooks.Add();
+            (which == "word" ? office.ActiveWindow : office).Caption = marker;
+            tap(0x7E, false);
+            SetForegroundWindow(new IntPtr((int)(which == "word" ? office.ActiveWindow : office).Hwnd));
+        }
+        else if (which == "whatsapp")
+        {
+            marker = "WhatsApp";
+            Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App") { UseShellExecute = true });
+        }
+        else if (inTerminal) { }
         else if (which == "cursor")
             Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\cursor\Cursor.exe"), $"--new-window \"{output}\"") { UseShellExecute = true });
         else
@@ -72,23 +90,29 @@ internal static class OtherApps
         if (window == IntPtr.Zero) 
         {
             report.AppendLine($"SKIP  {which}: its window did not come to the front");
-            if (FindWindow(null, marker) is var behind && behind != IntPtr.Zero) PostMessage(behind, 0x10, IntPtr.Zero, IntPtr.Zero);
+            if (office is not null) CloseOffice();
+            else if (which != "whatsapp" && FindWindow(null, marker) is var behind && behind != IntPtr.Zero) PostMessage(behind, 0x10, IntPtr.Zero, IntPtr.Zero);
             return;
         }
         await Task.Delay(which == "cursor" ? 6000 : 2500);
+        if (which == "whatsapp") { Chord(0x46); await Task.Delay(800); } // Ctrl+F: the search box
 
         if (which == "addressbar") { await AddressBar(); PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); return; }
         var cases = inTerminal || which == "cursor" ? CodeCases : TextCases;
         var got = new List<string>();
         foreach (var test in cases)
         {
-            if (!inTerminal) { Chord(0x41); tap(0x2E, false); await Task.Delay(200); } // select all, delete
+            if (which == "excel") { tap(0x1B, false); await Task.Delay(200); } // leaves the cell as it was
+            else if (!inTerminal) { Chord(0x41); tap(0x2E, false); await Task.Delay(200); } // select all, delete
             PostMessage(window, 0x50, IntPtr.Zero, test.HebrewLayout ? he : en); // WM_INPUTLANGCHANGEREQUEST
             await Task.Delay(500);
             if (which != "console" && ((long)GetKeyboardLayout(GetWindowThreadProcessId(window, out _)) & 0x3FF) != (test.HebrewLayout ? 0x0D : 0x09)) report.AppendLine($"note  {which}: the layout did not change");
             if (!await Type(test.Keys)) { report.AppendLine($"STOP  {which}: the window lost focus"); break; }
             await Task.Delay(500);
             if (inTerminal) tap(0x0D, false);
+            else if (which == "word") got.Add(((string)document!.Content.Text).Trim('\r'));
+            else if (which == "excel") { tap(0x0D, false); await Task.Delay(300); got.Add((string?)document!.ActiveSheet.Range["A1"].Text ?? ""); document.ActiveSheet.Range["A1"].ClearContents(); document.ActiveSheet.Range["A1"].Select(); }
+            else if (which == "whatsapp") { Clipboard.Clear(); Chord(0x41); await Task.Delay(100); Chord(0x43); await Task.Delay(300); got.Add(Clipboard.GetText()); }
             else if (which != "cursor") { string title = Title(); int bar = title.IndexOf('|'); got.Add(bar < 0 ? title : title[(bar + 1)..].Split(" - Google Chrome")[0]); }
             else { Chord(0x53); await Task.Delay(900); got.Add(File.ReadAllText(output)); }
             await Task.Delay(300);
@@ -104,6 +128,8 @@ internal static class OtherApps
         }
         for (int i = 0; i < cases.Length; i++) Report(cases[i].What, cases[i].Expected, i < got.Count ? got[i] : "(nothing)");
         if (inTerminal) Report("hidden passphrase with spaces", "akuo nv akunl", got.Count > cases.Length ? got[cases.Length] : "(nothing)");
+        if (which == "whatsapp") { Chord(0x41); tap(0x2E, false); tap(0x1B, false); return; } // it stays open, as it may have been
+        if (office is not null) { CloseOffice(); return; }
         if (Title().Contains(marker)) PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE, only our own window
         await Task.Delay(1000);
 
@@ -118,7 +144,7 @@ internal static class OtherApps
                 while (true)
                 {
                     using var client = await server.AcceptTcpClientAsync();
-                    await client.GetStream().ReadAsync(new byte[4096]);
+                    _ = await client.GetStream().ReadAsync(new byte[4096]);
                     await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {marker.Length + 15}\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<title>{marker}</title>"));
                 }
             });
@@ -148,8 +174,15 @@ internal static class OtherApps
             return Clipboard.GetText();
         }
 
+        void CloseOffice()
+        {
+            if (which == "word") { document!.Close(0); office!.Quit(0); }
+            else { document!.Close(false); office!.Quit(); }
+        }
+
+        // Office puts a capital at the start of a sentence.
         void Report(string what, string expected, string text) =>
-            report.AppendLine($"{(text.TrimEnd() == expected.TrimEnd() ? "PASS" : "FAIL")}  {which}, {what}: expected [{expected.TrimEnd()}] got [{text.TrimEnd()}]");
+            report.AppendLine($"{(string.Equals(text.TrimEnd(), expected.TrimEnd(), office is null ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) ? "PASS" : "FAIL")}  {which}, {what}: expected [{expected.TrimEnd()}] got [{text.TrimEnd()}]");
 
         string Title()
         {
