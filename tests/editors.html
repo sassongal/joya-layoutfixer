@@ -46,7 +46,7 @@ const editors = {
     document.body.append(input);
     let text = '', all = false;
     input.addEventListener('keydown', e => {
-      if (e.ctrlKey || e.metaKey) { all = e.code === 'KeyA'; e.preventDefault(); return; }
+      if (e.ctrlKey || e.metaKey) { all = e.keyCode === 65; e.preventDefault(); return; }
       if (e.key !== 'Backspace' && e.key !== 'Delete') return;
       text = all ? '' : e.key === 'Backspace' ? text.slice(0, -1) : text;
       all = false;

@@ -137,10 +137,19 @@ internal static class InputSender
     /// One SendInput batch: release Shift/Ctrl, N backspaces, the text as Unicode, then press again the released
     /// modifiers the user still physically holds (<paramref name="physicalMods"/> is read at the end of building the batch),
     /// then a press of Caps Lock when <paramref name="capsOff"/> (it is on), then <paramref name="trailing"/> (a blocked key, so it gets the user's modifiers, e.g. Shift+Enter).
-    public static void Replace(int backspaces, string text, Func<int> physicalMods, RawKey? trailing = null, bool capsOff = false)
+    public static void Replace(int backspaces, string text, Func<int> physicalMods, RawKey? trailing = null, bool capsOff = false,
+        bool completes = false)
     {
         var inputs = new List<Win32.INPUT>(4 + 2 * (backspaces + text.Length));
         var released = ReleaseHeldModifiers(inputs);
+        // A field that completes words may have the rest of its suggestion selected. The first Backspace would only delete that, and a
+        // letter would stay. A space takes the place of the selection, and goes away with the word.
+        if (completes)
+        {
+            inputs.Add(Key(Vk.Space, up: false, extended: false, SelfMarker));
+            inputs.Add(Key(Vk.Space, up: true, extended: false, SelfMarker));
+            backspaces++;
+        }
         for (int i = 0; i < backspaces; i++)
         {
             inputs.Add(Key(Vk.Back, up: false, extended: false, SelfMarker));

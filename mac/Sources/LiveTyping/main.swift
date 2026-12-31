@@ -4,7 +4,7 @@ import Carbon
 import IOKit
 import IOKit.hidsystem
 
-struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32; var selected = "", caps = false }
+struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32; var selected = "", caps = false, completes = false }
 
 let letters: [Character: CGKeyCode] = Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz,./;' \n\u{8}",
     [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 43, 47, 44, 41, 39, 49, 36, 51]))
@@ -23,6 +23,7 @@ let checks = [
     Check(name: "two Shift taps convert selected text", startHebrew: true, keys: "⇧", expected: "hello world", secure: false, gapMs: 40, selected: "יקךךם ׳םרךג"),
     Check(name: "Caps Lock left on, English layout", startHebrew: false, keys: "akuo nv akunl ", expected: "שלום מה שלומך ", secure: false, gapMs: 40, caps: true),
     Check(name: "Caps Lock left on, Hebrew layout", startHebrew: true, keys: "akuo nv akunl ", expected: "שלום מה שלומך ", secure: false, gapMs: 40, caps: true),
+    Check(name: "a field that completes words, as an address bar", startHebrew: false, keys: "akuo ", expected: "שלום ", secure: false, gapMs: 40, completes: true),
     Check(name: "a password field is left alone", startHebrew: false, keys: "akuo nv ", expected: "akuo nv ", secure: true, gapMs: 40),
 ]
 
@@ -31,13 +32,22 @@ func layout(_ id: String) -> TISInputSource? {
     return all.first
 }
 
-final class Host: NSObject, NSApplicationDelegate {
+final class Host: NSObject, NSApplicationDelegate, NSTextViewDelegate {
+    var completes = false
+
+    func textDidChange(_ notification: Notification) {
+        guard completes, field.string == "akuo" else { return }
+        field.textStorage!.append(NSAttributedString(string: "zz"))
+        field.setSelectedRange(NSRange(location: 4, length: 2))
+    }
+
     let window = NSWindow(contentRect: NSRect(x: 200, y: 300, width: 600, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
     let field = NSTextView(frame: NSRect(x: 0, y: 40, width: 600, height: 160))
     let password = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 600, height: 30))
     var report = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        field.delegate = self
         field.isAutomaticSpellingCorrectionEnabled = false
         field.isAutomaticTextCompletionEnabled = false
         field.isAutomaticQuoteSubstitutionEnabled = false
@@ -62,6 +72,7 @@ final class Host: NSObject, NSApplicationDelegate {
             DispatchQueue.main.sync {
                 NSApp.activate(ignoringOtherApps: true)
                 TISSelectInputSource(check.startHebrew ? hebrew : english)
+                completes = check.completes
                 field.string = check.selected
                 password.stringValue = ""
                 window.makeFirstResponder(check.secure ? password : field)

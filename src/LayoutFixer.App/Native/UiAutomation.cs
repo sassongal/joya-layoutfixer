@@ -9,8 +9,11 @@ internal static class UiAutomation
 {
     private const int ProcessIdProperty = 30002, ControlTypeProperty = 30003, IsPasswordProperty = 30019;
     private const int ComboBox = 50003, Edit = 50004;
+    private const int AutomationIdProperty = 30011, ClassNameProperty = 30012;
 
     private static IUIAutomation? _automation;
+    private static IUIAutomation Automation =>
+        _automation ??= (IUIAutomation)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("ff48dba4-60ef-4201-aa87-54103eef594e"))!)!;
 
     /// True: password field. False: not one. Null: cannot tell. An answer that is not about a text field is weak,
     /// because a page that is still building its accessibility tree reports itself instead of its focused field;
@@ -19,8 +22,7 @@ internal static class UiAutomation
     /// is not part of the foreground window (<paramref name="inForeground"/>) is no answer.
     public static bool? FocusIsPassword(bool acceptAnyElement, Func<uint, bool> inForeground)
     {
-        _automation ??= (IUIAutomation)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("ff48dba4-60ef-4201-aa87-54103eef594e"))!)!;
-        if (_automation.GetFocusedElement(out var element) != 0 || element is null) return null;
+        if (Automation.GetFocusedElement(out var element) != 0 || element is null) return null;
         try
         {
             if (element.GetCurrentPropertyValue(ProcessIdProperty, out var pid) != 0 || pid is not int id || !inForeground((uint)id)) return null;
@@ -28,6 +30,21 @@ internal static class UiAutomation
             if (isPassword) return true;
             if (acceptAnyElement) return false;
             return element.GetCurrentPropertyValue(ControlTypeProperty, out var type) == 0 && type is Edit or ComboBox ? false : null;
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(element);
+        }
+    }
+
+    /// The focused field is the address bar of a browser. Call off the hook thread.
+    public static bool FocusIsAddressBar()
+    {
+        if (Automation.GetFocusedElement(out var element) != 0 || element is null) return false;
+        try
+        {
+            return element.GetCurrentPropertyValue(ClassNameProperty, out var type) == 0 && type is "OmniboxViewViews"   // Chrome, Edge, Brave
+                || element.GetCurrentPropertyValue(AutomationIdProperty, out var id) == 0 && id is "urlbar-input";       // Firefox
         }
         finally
         {

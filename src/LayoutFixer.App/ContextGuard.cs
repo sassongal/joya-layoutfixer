@@ -29,6 +29,11 @@ internal sealed class ContextGuard : IDisposable
         "mstsc.exe", "msrdc.exe", "vmconnect.exe", "wfica32.exe", "CDViewer.exe", "vmware-vmx.exe", "vmware.exe",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly FrozenSet<string> Browsers = new[]
+    {
+        "chrome.exe", "msedge.exe", "brave.exe", "opera.exe", "vivaldi.exe", "firefox.exe",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
     private readonly Win32.WinEventProc _proc;
     private readonly BlockingCollection<ProbeRequest> _probes = new();
     private readonly Thread _probeThread;
@@ -44,6 +49,7 @@ internal sealed class ContextGuard : IDisposable
     private volatile FrozenSet<string> _games = FrozenSet<string>.Empty; // full paths; filled by the probe thread
     private long _gamesReadAt = long.MinValue / 2; // probe thread only
     private int _focusSequence;
+    private int _addressBarAt = -1; // the focus sequence for which the address bar had the focus
     private int _probeCount, _unknownAnswers, _unknownFields;
     private (IntPtr Hwnd, int IdObject, int IdChild) _focusedElement; // UI thread only
     private uint _processId; // UI thread only: whose facts _process holds
@@ -88,6 +94,9 @@ internal sealed class ContextGuard : IDisposable
     /// foreground event. A game in a borderless window does not report itself, so a program that Windows lists as a game counts
     /// too while it covers the whole screen.
     public bool IsFullScreenGame => _fullScreenGame;
+
+    /// The focused field is the address bar of a browser, which completes a word while it is typed.
+    public bool IsAddressBar => Volatile.Read(ref _addressBarAt) == Volatile.Read(ref _focusSequence);
 
     /// The foreground app is a remote desktop or VM client: the manual hotkey never uses the clipboard there.
     public bool IsRemoteHost => RemoteHosts.Contains(_process.Name);
@@ -337,6 +346,7 @@ internal sealed class ContextGuard : IDisposable
                 Interlocked.Increment(ref _probeCount);
                 if (result == Protection.Unknown) Interlocked.Increment(ref _unknownAnswers);
                 Publish(request.Sequence, result);
+                if (Browsers.Contains(_process.Name) && UiAutomation.FocusIsAddressBar()) Volatile.Write(ref _addressBarAt, request.Sequence);
 
                 if (request.Attempt < RetryDelaysMs.Length)
                 {

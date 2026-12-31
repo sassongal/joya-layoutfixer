@@ -111,7 +111,7 @@ final class Engine {
             return nil
         case JOYA_MANUAL:
             event.tapPostEvent(proxy) // Shift goes up first, so nothing we type is shifted
-            if joya_manual(now) != 0 || convertSelection() { typeEdit(proxy, now) }
+            if joya_manual(now) != 0 { typeEdit(proxy, now) } else if convertSelection() { typeEdit(proxy, now, selected: true) }
             return nil
         default:
             if type == .keyDown && now < settleUntil { printOnNewLayout(event, code, modifiers, hebrew) }
@@ -121,9 +121,12 @@ final class Engine {
 
     private func now(_ event: CGEvent) -> Int64 { Int64(event.timestamp / 1_000_000) }
 
-    private func typeEdit(_ proxy: CGEventTapProxy, _ now: Int64) {
+    private func typeEdit(_ proxy: CGEventTapProxy, _ now: Int64, selected: Bool = false) {
         var backspaces: Int32 = 0, hebrew: Int32 = 0
         let text = Self.text { joya_edit(&backspaces, &hebrew, $0, $1) }
+        // Text that is selected right after a letter was typed is the rest of a suggestion, as in the address bar of a browser. The
+        // first Delete only removes that.
+        if !selected && backspaces > 0 && appMode != JOYA_APP_CAREFUL && !(Focus.selectedText ?? "").isEmpty { backspaces += 1 }
         for _ in 0..<backspaces { press(proxy, Self.deleteKey, nil) }
         for unit in text.utf16 { press(proxy, 0, unit) }
         if joya_edit_caps_off() != 0 {

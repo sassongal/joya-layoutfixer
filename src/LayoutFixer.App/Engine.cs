@@ -676,7 +676,7 @@ internal sealed class Engine : IDisposable
                 reset = true;
                 return;
             }
-            InputSender.Replace(command.Backspaces, command.Text, _physicalMods, blockedInBatch ? blocked : null, command.CapsOff);
+            InputSender.Replace(command.Backspaces, command.Text, _physicalMods, blockedInBatch ? blocked : null, command.CapsOff, _guard.IsAddressBar);
             typed = true;
             blockedSent = blockedInBatch;
             _session.ApplyLearning(command); // an undo teaches never-fix only once it was typed
@@ -763,7 +763,7 @@ internal sealed class Engine : IDisposable
                 reset = true;
                 return;
             }
-            InputSender.Replace(command.Backspaces, command.Text, _physicalMods, trailing: null, command.CapsOff);
+            InputSender.Replace(command.Backspaces, command.Text, _physicalMods, trailing: null, command.CapsOff, _guard.IsAddressBar);
             _session.ApplyLearning(command); // only now that the conversion was typed
             if (!SafeToInject(target, autoFix: false))
             {
