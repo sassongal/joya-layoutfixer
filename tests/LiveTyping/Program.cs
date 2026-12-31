@@ -9,6 +9,9 @@ internal static class Program
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern short VkKeyScanEx(char c, IntPtr hkl);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, uint operation);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string? type, string title);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Bounds rect);
@@ -17,6 +20,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); // end, instead of waiting in a dialog
         var languages = InputLanguage.InstalledInputLanguages.Cast<InputLanguage>().ToList();
         var en = languages.First(l => l.Culture.TwoLetterISOLanguageName == "en");
         var he = languages.First(l => l.Culture.TwoLetterISOLanguageName == "he");
@@ -81,7 +85,10 @@ internal static class Program
             using (var picture = new Bitmap(form.Width, form.Height + 60))
             using (var g = Graphics.FromImage(picture))
             {
-                g.CopyFromScreen(form.Location, Point.Empty, picture.Size, CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
+                IntPtr screen = GetDC(IntPtr.Zero), copy = g.GetHdc();
+                BitBlt(copy, 0, 0, picture.Width, picture.Height, screen, form.Left, form.Top, 0x40CC0020); // with see-through windows
+                g.ReleaseHdc(copy);
+                _ = ReleaseDC(IntPtr.Zero, screen);
                 int dark = 0; // the background of the bubble, really on screen and not under another window
                 for (int x = Math.Max(0, area.Left - form.Left); x < Math.Min(picture.Width, area.Right - form.Left); x++)
                     for (int y = Math.Max(0, area.Top - form.Top); y < Math.Min(picture.Height, area.Bottom - form.Top); y++)

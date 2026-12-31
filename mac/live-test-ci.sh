@@ -11,6 +11,7 @@ for id in net.joya-tech.layoutfixer net.joya-tech.livetyping; do
   done
 done
 sudo killall tccd || true
+sleep 3 # it reads the database again; asked too early it says no for good
 sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app" || true # or it waits for "are you sure"
 cp -R artifacts/mac/Joya-layoutfixer.app artifacts/mac/LiveTyping.app /Applications/
 open /Applications/Joya-layoutfixer.app
