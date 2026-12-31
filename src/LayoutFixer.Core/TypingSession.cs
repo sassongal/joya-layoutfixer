@@ -8,8 +8,10 @@ public readonly record struct KeyInput(int Vk, bool IsDown, bool Shift, bool Ctr
 /// Careful: a terminal or code editor. Only Space fixes (Enter would change a command as it runs, Tab completes names), the
 /// evidence must be stronger and nothing is fixed mid-word.
 /// LearningAllowed false: an undo still works but adds nothing to LearnedWords (the field may be a password field).
+/// Waiting: auto-fix is off only until the app knows that this is not a password field. A word typed meanwhile is fixed after that.
+/// App: the program in front, for remembering which language is written there.
 public readonly record struct TypingContext(Lang CurrentLang, bool AutoFixAllowed, bool MidWordEnabled, bool LearningAllowed = true,
-    bool Careful = false);
+    bool Careful = false, bool Waiting = false, string App = "");
 
 public enum KeyAction { Pass, Block }
 
@@ -39,6 +41,9 @@ public readonly record struct KeyResult(KeyAction Action, ReplaceCommand? Comman
 {
     public static readonly KeyResult PassThrough = new(KeyAction.Pass, null, false);
     public static KeyResult Blocked(ReplaceCommand command) => new(KeyAction.Block, command, false);
+
+    /// The user just corrected a missed word without our help. Apply with <see cref="TypingSession.ApplyLearning(LearnAction?)"/>, off the hook thread.
+    public LearnAction? Learned { get; init; }
 }
 
 /// Turns key events into decisions. Pure logic: the app executes the commands. Thread-safe (one lock, microseconds).
@@ -57,6 +62,14 @@ public sealed class TypingSession
     private const double WordSays = 8;           // the most one word can say
     private const double MostTowardsFix = 4, MostAgainstFix = 1.5;
 
+    // What was written in an app before says something about the first word of a new message there.
+    private const double HabitLean = 2;          // as much as one unclear word that leans the other way
+    private const double HabitWords = 3, MostHabit = 6;
+
+    /// How long after deleting a word typing the same keys on the other layout still counts as correcting it.
+    private const long RetypeMs = 20_000;
+    private const int MaxDeleted = 8;
+
     private sealed class WordRecord
     {
         public List<KeyStroke> Keys { get; } = new();
@@ -69,6 +82,8 @@ public sealed class TypingSession
         public bool MidWordFixed { get; set; }
         /// The user declined a fix for this word (undid it): no detection until the word ends.
         public bool NoAutoFix { get; set; }
+        /// Would have been fixed, but the app did not know yet whether this is a password field.
+        public bool Late { get; set; }
         public bool HasCaps => Keys.Exists(key => key.Caps);
 
         /// The screen now shows these keys as typed on <paramref name="lang"/> with Caps Lock off.
@@ -94,7 +109,19 @@ public sealed class TypingSession
     private long _lastManualAt;
     private Lang? _lastManualTarget;
     /// How much the words so far suggest that the writer means the other language (natural log, 0: no idea).
-    private double _lean;
+    /// null: nothing typed yet on this line, so the habits of the app decide.
+    private double? _lean;
+
+    /// Per app: words written there lately, Hebrew minus English. In memory only.
+    private readonly Dictionary<string, double> _habits = new(StringComparer.OrdinalIgnoreCase);
+    private string _app = "";
+    private Lang? _lastLang;
+    /// The user switched the keyboard by hand since coming to this app: that says more than any habit.
+    private bool _layoutChosen;
+
+    /// Words the user deleted a moment ago, to recognise the same keys typed again on the other layout.
+    private readonly List<(List<KeyStroke> Keys, Lang Lang, long At)> _deleted = new();
+    private List<KeyStroke>? _deleting;
 
     public TypingSession(LayoutMap map, Detector detector, LearnedWords learned)
     {
@@ -126,9 +153,11 @@ public sealed class TypingSession
 
     /// Call once the app has typed <paramref name="command"/>: applies what it teaches (if anything) to LearnedWords.
     /// Any thread; LearnedWords locks itself and raises Changed on this thread.
-    public void ApplyLearning(ReplaceCommand command)
+    public void ApplyLearning(ReplaceCommand command) => ApplyLearning(command.Learn);
+
+    public void ApplyLearning(LearnAction? action)
     {
-        switch (command.Learn)
+        switch (action)
         {
             case { Kind: LearnKind.NeverFix } never:
                 _learned.RecordUndo(never.Lang, never.Core);
@@ -158,18 +187,23 @@ public sealed class TypingSession
                 return new KeyResult(KeyAction.Pass, null, true);
             // A bare Alt/Win press (menu, Start, shortcuts) means the text context is about to change. Shift, Ctrl and Caps Lock alone do not.
             if (k.IsDown && k.Vk is Vk.LMenu or Vk.RMenu or Vk.Menu or Vk.LWin or Vk.RWin) ResetCore();
-            if (!k.IsDown || Vk.IsModifier(k.Vk)) return KeyResult.PassThrough;
+            if (!k.IsDown) return KeyResult.PassThrough;
+            NoteLayout(ctx); // the keys of the layout shortcut too: they still show the old layout
+            if (Vk.IsModifier(k.Vk)) return KeyResult.PassThrough;
             if (Hotkey == ManualHotkey.Pause && k.Vk == Vk.Pause) return new KeyResult(KeyAction.Block, null, true);
 
             bool paste = (k.Ctrl && k.Vk == Vk.V) || (k.Shift && k.Vk == Vk.Insert);
             if (paste) _pasteGuardUntil = k.TimeMs + PasteGuardMs;
             if (otherModifier || paste)
             {
+                if (k is { Ctrl: true, Alt: false, Win: false, Vk: Vk.Back } && ctx.LearningAllowed && LastWord() is { } deleted)
+                    Remember(deleted.Keys, deleted.Lang, k.TimeMs);
                 ResetCore();
                 return KeyResult.PassThrough;
             }
 
-            if (k.Vk == Vk.Back) return OnBackspace(ctx.LearningAllowed);
+            if (k.Vk == Vk.Back) return OnBackspace(ctx.LearningAllowed, k.TimeMs);
+            _deleting = null;
             _lastAuto = null;
 
             if (k.Vk is Vk.Space or Vk.Enter or Vk.Tab) return OnTerminator(k, ctx);
@@ -180,9 +214,78 @@ public sealed class TypingSession
                 ResetCore();
                 return KeyResult.PassThrough;
             }
-            return OnPrintable(stroke, k.TimeMs, ctx);
+            var late = LateFix(ctx, k.TimeMs);
+            var result = OnPrintable(stroke, k.TimeMs, late is null ? ctx : ctx with { CurrentLang = late.SwitchTo });
+            return late is null ? result : KeyResult.Blocked(late); // the key itself is typed after the switch
         }
     }
+
+    private WordRecord? LastWord() => _current.Keys.Count > 0 ? _current : _recent.Count > 0 ? _recent[^1] : null;
+
+    /// Notices a new app, and a layout that changed without us.
+    private void NoteLayout(TypingContext ctx)
+    {
+        if (ctx.App != _app)
+        {
+            _app = ctx.App;
+            _layoutChosen = false;
+        }
+        else if (_lastLang is { } last && last != ctx.CurrentLang) _layoutChosen = true;
+        _lastLang = ctx.CurrentLang;
+    }
+
+    /// The lean before the first word of a line.
+    private double Habit(Lang active)
+    {
+        if (_layoutChosen || !_habits.TryGetValue(_app, out double words)) return 0;
+        double other = active == Lang.En ? words : -words;
+        return other >= HabitWords ? HabitLean : 0;
+    }
+
+    private void NoteHabit(WordRecord word, bool careful)
+    {
+        if (careful || word.Keys.Count < 2) return;
+        bool clear = word.AutoFixed || (word.Verdict.Evidence < -WordSays / 2 && !word.Verdict.Borderline);
+        if (clear) _habits[_app] = Math.Clamp(_habits.GetValueOrDefault(_app) + (word.Lang == Lang.He ? 1 : -1), -MostHabit, MostHabit);
+    }
+
+    /// Fixes words that ended before we knew that this is not a password field, once we do. Whatever key comes next, it goes out after the fix.
+    private ReplaceCommand? LateFix(TypingContext ctx, long now)
+    {
+        if (!ctx.AutoFixAllowed || _current.Keys.Count > 0 || _recent.Count == 0 || now < _pasteGuardUntil) return null;
+        var word = _recent[^1];
+        bool late = false;
+        for (int i = _recent.Count - 1; i >= 0 && !late && _recent[i] is { Separator: " ", Verdict.Borderline: true } r && r.Lang == ctx.CurrentLang
+            && (r.Verdict.Neutral || r.Verdict.Target == word.Verdict.Target); i--) late = r.Late;
+        if (!late || word.Verdict.Neutral) return null;
+        foreach (var r in _recent) r.Late = false;
+        _recent.RemoveAt(_recent.Count - 1);
+        var command = BuildAutoFix(word, undoable: false);
+        _recent.Add(word);
+        _lean = -MostAgainstFix;
+        return command with { Backspaces = command.Backspaces + 1, Text = command.Text + " " };
+    }
+
+    private void Remember(List<KeyStroke> keys, Lang lang, long now)
+    {
+        _deleted.Add(([.. keys], lang, now));
+        if (_deleted.Count > MaxDeleted) _deleted.RemoveAt(0);
+    }
+
+    /// The same keys as a word that was deleted a moment ago, now on the other layout: we missed that one.
+    private LearnAction? Retyped(WordRecord word, long now)
+    {
+        int at = word.AutoFixed ? -1 : _deleted.FindIndex(d => d.Lang != word.Lang && now - d.At <= RetypeMs && d.Keys.SequenceEqual(word.Keys));
+        if (at < 0) return null;
+        var missed = _deleted[at];
+        _deleted.RemoveAt(at);
+        string core = TokenFilter.Core(_map.Render(missed.Keys, missed.Lang));
+        return word.HasCaps ? null : Teachable(core, missed.Lang);
+    }
+
+    /// A word of the language it was typed in is never taught: it would be changed when it is meant.
+    private LearnAction? Teachable(string core, Lang lang) =>
+        core.Length >= 2 && !_detector.For(lang).IsKnown(core) ? new LearnAction(LearnKind.ManualFix, lang, core) : null;
 
     private KeyResult OnPrintable(KeyStroke stroke, long now, TypingContext ctx)
     {
@@ -212,20 +315,28 @@ public sealed class TypingSession
         bool isSpace = k.Vk == Vk.Space;
         if (_current.Keys.Count == 0)
         {
+            var late = LateFix(ctx, k.TimeMs);
             if (isSpace && _recent.Count > 0) _recent[^1].Separator += " ";
             else if (!isSpace) ResetCore();
-            return KeyResult.PassThrough;
+            return late is null ? KeyResult.PassThrough : KeyResult.Blocked(late);
         }
 
         var word = _current;
         _current = new WordRecord();
         ReplaceCommand? command = null;
         // word.Lang != CurrentLang: the user switched layout by hand and took control.
-        if (!word.MidWordFixed && !word.NoAutoFix && ctx.AutoFixAllowed && (isSpace || !ctx.Careful) && k.TimeMs >= _pasteGuardUntil
+        bool waiting = ctx.Waiting && !ctx.AutoFixAllowed && !ctx.Careful;
+        if (!word.MidWordFixed && !word.NoAutoFix && (ctx.AutoFixAllowed || waiting) && (isSpace || !ctx.Careful) && k.TimeMs >= _pasteGuardUntil
             && word.Lang == ctx.CurrentLang)
         {
-            word.Verdict = _detector.Evaluate(word.Keys, word.Lang, ctx.Careful, ctx.Careful ? 0 : _lean);
-            if (word.Verdict.Fix || !(word.Verdict.Neutral || word.Verdict.CapsOff)) _lean = word.Verdict.Fix ? -MostAgainstFix : NextLean(_lean, word.Verdict.Evidence);
+            double lean = _lean ?? Habit(word.Lang);
+            word.Verdict = _detector.Evaluate(word.Keys, word.Lang, ctx.Careful, ctx.Careful ? 0 : lean);
+            if (word.Verdict.Fix && waiting)
+            {
+                word.Late = true;
+                word.Verdict = word.Verdict with { Fix = false, Borderline = true };
+            }
+            if (word.Verdict.Fix || !(word.Verdict.Neutral || word.Verdict.CapsOff)) _lean = word.Verdict.Fix ? -MostAgainstFix : NextLean(lean, word.Verdict.Evidence);
             if (word.Verdict.Fix) command = BuildAutoFix(word, undoable: isSpace);
         }
         else if (word.MidWordFixed && isSpace && !word.NoAutoFix)
@@ -235,6 +346,8 @@ public sealed class TypingSession
             _lastAuto = new LastAuto(original, _map.Render(word.Keys, word.Lang), word.OriginalLang, TokenFilter.Core(original), " ");
         }
 
+        NoteHabit(word, ctx.Careful);
+        var learned = ctx.LearningAllowed ? Retyped(word, k.TimeMs) : null;
         if (isSpace)
         {
             word.Separator = " ";
@@ -245,9 +358,9 @@ public sealed class TypingSession
         {
             _recent.Clear();
             _lastManualTarget = null;
-            _lean = 0;
+            _lean = null;
         }
-        return command is null ? KeyResult.PassThrough : KeyResult.Blocked(command);
+        return command is null ? KeyResult.PassThrough with { Learned = learned } : KeyResult.Blocked(command);
     }
 
     /// What the next word should expect, after a word that said <paramref name="evidence"/>.
@@ -289,6 +402,8 @@ public sealed class TypingSession
         _lastAuto = undoable ? new LastAuto(oldText, newText, word.Lang, TokenFilter.Core(original), " ") : null;
         word.Retype(verdict.Target);
         word.AutoFixed = true;
+        _lastLang = verdict.Target;
+        _layoutChosen = false;
         return new ReplaceCommand(oldText.Length, newText, verdict.Target, ReplayBlockedKey: true) { Before = oldText, CapsOff = verdict.CapsOff };
     }
 
@@ -319,9 +434,7 @@ public sealed class TypingSession
         string converted = _map.Render(LayoutMap.WithoutCaps(word.Keys), target);
 
         string core = TokenFilter.Core(old);
-        LearnAction? teach = learn && !caps && !word.AutoFixed && core.Length >= 2 && !_detector.For(word.Lang).IsKnown(core)
-            ? new LearnAction(LearnKind.ManualFix, word.Lang, core)
-            : null;
+        var teach = learn && !caps && !word.AutoFixed ? Teachable(core, word.Lang) : null;
 
         word.Retype(target);
         if (isCurrent) word.NoAutoFix = true; // the user chose this layout for the word: never flip it back
@@ -348,13 +461,30 @@ public sealed class TypingSession
         return new ReplaceCommand(oldText.Length, newText.ToString(), target, false) { CapsOff = caps };
     }
 
-    private KeyResult OnBackspace(bool learn)
+    private KeyResult OnBackspace(bool learn, long now)
     {
         if (TakeUndo(learn) is { } undo) return KeyResult.Blocked(undo);
         if (_current.Keys.Count > 0)
         {
+            _deleting ??= [.. _current.Keys];
             _current.Keys.RemoveAt(_current.Keys.Count - 1);
-            if (_current.Keys.Count == 0) _current = new WordRecord();
+            if (_current.Keys.Count > 0) return KeyResult.PassThrough;
+            if (learn) Remember(_deleting, _current.Lang, now);
+            _deleting = null;
+            _current = new WordRecord();
+        }
+        else if (_recent.Count > 0 && _recent[^1].Separator is { Length: > 0 } separator)
+        {
+            // The space after the last word: the caret is back at its end.
+            if (separator.Length > 1) _recent[^1].Separator = separator[1..];
+            else
+            {
+                _current = _recent[^1];
+                _recent.RemoveAt(_recent.Count - 1);
+                _current.Separator = "";
+                _current.Late = false;
+                _current.NoAutoFix |= _current.AutoFixed;
+            }
         }
         else ResetCore();
         return KeyResult.PassThrough;
@@ -386,6 +516,7 @@ public sealed class TypingSession
         _recent.Clear();
         _lastAuto = null;
         _lastManualTarget = null;
-        _lean = 0;
+        _lean = null;
+        _deleting = null;
     }
 }

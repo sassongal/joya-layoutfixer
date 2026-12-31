@@ -39,6 +39,7 @@ public sealed class MacSession
     private readonly object _saveLock = new();
     private Task _saving = Task.CompletedTask;
     private AppMode _mode;
+    private string _app = "";
 
     public MacSession(string settingsFile, Func<string, TextReader> data)
     {
@@ -97,8 +98,9 @@ public sealed class MacSession
         var input = new KeyInput(MacKeys.ToVk(keyCode), isDown, mods.HasFlag(MacModifiers.Shift), mods.HasFlag(MacModifiers.Command),
             mods.HasFlag(MacModifiers.Option), mods.HasFlag(MacModifiers.Control), timeMs, mods.HasFlag(MacModifiers.CapsLock));
         var context = new TypingContext(lang, _settings.AutoFixEnabled && !paused,
-            _settings.MidWordFix, LearningAllowed: !careful, careful);
+            _settings.MidWordFix, LearningAllowed: !careful, careful, App: _app);
         var result = _session.OnKey(input, context);
+        _session.ApplyLearning(result.Learned);
         if (result.ManualRequested) return MacAction.Manual;
         if (result.Command is null) return MacAction.Pass;
         Edit = result.Command;
@@ -142,6 +144,7 @@ public sealed class MacSession
     {
         _session.Reset();
         Edit = null;
+        _app = bundleId;
         return _mode = Contains(_settings.ExcludedProcesses, bundleId) ? AppMode.Off
             : Contains(_settings.CarefulProcesses, bundleId) ? AppMode.Careful : AppMode.Normal;
     }

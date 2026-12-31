@@ -531,12 +531,13 @@ internal sealed class Engine : IDisposable
         // keys pass through and nothing is held.
         bool paused = _workerStuck || _gate.IsReleasing;
         var context = new TypingContext(lang.Value, _settings.AutoFixEnabled && _guard.AutoFixAllowed && !paused && PausedUntil is null,
-            _settings.MidWordFix, learn, careful);
+            _settings.MidWordFix, learn, careful, Waiting: _settings.AutoFixEnabled && _guard.IsWaiting && !paused && PausedUntil is null, _guard.AppName);
 
         long started = Stopwatch.GetTimestamp();
         var result = _session.OnKey(input, context);
         NoteDecisionTime(started);
 
+        if (result.Learned is { } learned) Post(() => _session.ApplyLearning(learned));
         if (result.ManualRequested)
         {
             if (paused) Log.Info("manual conversion ignored: the worker is stuck or held keys are being released");

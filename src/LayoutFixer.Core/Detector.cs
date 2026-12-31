@@ -29,6 +29,7 @@ public sealed class Detector
     private const double WeakKnown = -2.5, WeakUnknown = 4; // worth remembering in case the next word confirms it
     private const double DefaultMargin = 0.5;
     private const double CarefulExtra = 3;
+    private const double ApostropheFirst = 4, ApostropheLast = 2;
     private const double CapsExtra = 3; // capitals may be an acronym that is in no list
 
     private readonly WordModel? _enModel, _heModel;
@@ -90,6 +91,13 @@ public sealed class Detector
             if (typedIn == Lang.En && (CodeApps.IsTerm(typedCore) || typed.AsSpan().IndexOfAny("()[]{}`\"?!:") >= 0)) return Verdict.None;
             if (typedIn == Lang.He && altCore == alt && CodeApps.IsTerm(altCore) && !(_heModel?.Judge(typedCore, _learned).Known ?? _he.IsKnown(typedCore)))
                 return new Verdict(true, target, alt, false) { Evidence = KnownWord + CarefulExtra };
+        }
+
+        if (typedIn == Lang.He && !careful)
+        {
+            // The W key prints ׳ on the Hebrew layout. Hebrew words do not begin with it and few end with it; "was", "who" and "how" do.
+            if (typed[0] is '\'' or '׳') lean += ApostropheFirst;
+            else if (typed[^1] is '\'' or '׳') lean += ApostropheLast;
         }
 
         if (_enModel is not null && _heModel is not null)

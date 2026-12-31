@@ -18,10 +18,10 @@ foreach (var file in args.Where(a => a.StartsWith("--learn=")))
 var texts = args.Where(a => !a.StartsWith("--")).Select(file => (Name: Path.GetFileNameWithoutExtension(file), Lines: Read(file))).ToList();
 var others = texts.SelectMany(t => t.Lines).ToLookup(line => TextLanguage.Guess(line));
 
-Console.WriteLine($"{"text",-16}{"words",9}{"wrong fixes",13}{"per 100k",10}{"missed",9}{"% missed",10}{"after switch",14}{"% missed",10}{"alone",9}{"% missed",10}");
+Console.WriteLine($"{"text",-16}{"words",9}{"wrong fixes",13}{"per 100k",10}{"missed",9}{"% missed",10}{"after switch",14}{"% missed",10}{"alone",9}{"% missed",10}{"in a chat",11}{"% missed",10}{"wrong",7}");
 foreach (var (name, lines) in texts)
 {
-    int words = 0, wrong = 0, missed = 0, switchWords = 0, switchMissed = 0, alone = 0;
+    int words = 0, wrong = 0, missed = 0, switchWords = 0, switchMissed = 0, alone = 0, chat = 0, chatWrong = 0;
     for (int i = 0; i < lines.Count; i++)
     {
         var lang = TextLanguage.Guess(lines[i]);
@@ -30,6 +30,13 @@ foreach (var (name, lines) in texts)
         wrong += Differences(line, Type([(line, lang)], lang), "changed");             // on the right layout: nothing may change
         missed += Differences(line, Type([(line, lang)], lang.Other()), "missed");     // on the wrong layout: everything must
         foreach (var word in line.Split(' ')) alone += Type([(word, lang)], lang.Other()) == word ? 0 : 1; // a message of one word
+        // The same in an app where this language was written before, coming from another app. And the opposite: for once the writer
+        // means the language of the keyboard there.
+        foreach (var word in line.Split(' '))
+        {
+            chat += Type([(word, lang)], lang.Other(), habit: lang) == word ? 0 : 1;
+            chatWrong += Type([(word, lang)], lang, habit: lang.Other()) == word ? 0 : 1;
+        }
         // The writer changes language in the middle of a line and forgets to switch the keyboard.
         var pool = others[lang.Other()].ToList();
         if (pool.Count == 0) continue;
@@ -37,7 +44,7 @@ foreach (var (name, lines) in texts)
         switchWords += after.Split(' ').Length;
         switchMissed += Differences(before + " " + after, Type([(before, lang.Other()), (after, lang)], lang.Other()), "after switch");
     }
-    Console.WriteLine($"{name,-16}{words,9}{wrong,13}{wrong * 100_000.0 / words,10:0.0}{missed,9}{missed * 100.0 / words,10:0.00}{switchMissed,14}{switchMissed * 100.0 / Math.Max(1, switchWords),10:0.00}{alone,9}{alone * 100.0 / words,10:0.00}");
+    Console.WriteLine($"{name,-16}{words,9}{wrong,13}{wrong * 100_000.0 / words,10:0.0}{missed,9}{missed * 100.0 / words,10:0.00}{switchMissed,14}{switchMissed * 100.0 / Math.Max(1, switchWords),10:0.00}{alone,9}{alone * 100.0 / words,10:0.00}{chat,11}{chat * 100.0 / words,10:0.00}{chatWrong,7}");
 }
 
 int Differences(string expected, string screen, string what)
@@ -50,15 +57,25 @@ int Differences(string expected, string screen, string what)
 }
 
 /// Presses the keys that spell the parts, starting on layout <paramref name="active"/>, and returns what is on screen.
-string Type((string Text, Lang Lang)[] parts, Lang active)
+string Type((string Text, Lang Lang)[] parts, Lang active, Lang? habit = null)
 {
     var session = new TypingSession(map, detector, learned);
+    if (habit is { } usual)
+    {
+        foreach (var word in (usual == Lang.He ? "אני רוצה לדבר איתך מחר בבוקר" : "please send me the file tomorrow morning").Split(' '))
+        {
+            foreach (var key in map.ToKeys(word, usual)) session.OnKey(new KeyInput(key.Vk, true, key.Shift, false, false, false, 0), new TypingContext(usual, true, false, App: "chat"));
+            session.OnKey(new KeyInput(Vk.Space, true, false, false, false, false, 0), new TypingContext(usual, true, false, App: "chat"));
+        }
+        session.Reset();
+        session.OnKey(new KeyInput(Vk.Escape, true, false, false, false, false, 0), new TypingContext(active, true, false, App: "other"));
+    }
     var screen = new StringBuilder();
     long time = 0;
     foreach (var (text, lang) in parts)
         foreach (var word in text.Split(' '))
         {
-            var context = new TypingContext(active, true, false);
+            var context = new TypingContext(active, true, false, App: habit is null ? "" : "chat");
             foreach (var key in map.ToKeys(word, lang))
             {
                 session.OnKey(new KeyInput(key.Vk, true, key.Shift, false, false, false, time += 60), context);

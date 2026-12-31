@@ -21,7 +21,7 @@ internal sealed class ContextGuard : IDisposable
     private readonly record struct ProbeRequest(int Sequence, IntPtr Hwnd, int IdObject, int IdChild, bool FromEvent, int Attempt);
 
     private static readonly bool SelfElevated = InspectProcess((uint)Environment.ProcessId).Elevated;
-    private static readonly int[] RetryDelaysMs = [120, 500];
+    private static readonly int[] RetryDelaysMs = [60, 150, 300, 600];
 
     /// Remote desktop and VM clients: clipboard redirection makes Ctrl+C / Ctrl+V timing unreliable there.
     private static readonly FrozenSet<string> RemoteHosts = new[]
@@ -98,6 +98,9 @@ internal sealed class ContextGuard : IDisposable
 
     /// Also off while we cannot tell whether the field is a password field.
     public bool AutoFixAllowed => ManualAllowed && IsConfirmedNotPassword && !IsExcluded;
+
+    /// Everything else allows auto-fix; the answer about the field is still on its way.
+    public bool IsWaiting => ManualAllowed && !_eventsBroken && CurrentProtection == Protection.Unknown && !IsExcluded;
 
     private Protection CurrentProtection
     {
