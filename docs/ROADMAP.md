@@ -13,12 +13,9 @@ Ordered by value to the people using it. To start something, open a draft pull r
 
 | | Why | Size | Done when |
 |---|---|---|---|
-| **1. Learn the user's own words from text** | Names, companies and slang are most of what is missed. Paste or drop a text file, and its frequent words are known at once. Stays on the computer | M | On a text the lists never saw, missed words drop by a third with no new wrong fixes |
-| **2. Judge a word by its neighbours** | "Is this sentence Hebrew so far?" settles short and unclear words that now wait or stay wrong | M | Missed words drop at the same wrong-fix rate, measured on running text |
-| **3. Fix wrong layout and Caps Lock together** | `AKUO` and `hELLO` are common and are left alone today | S | Both are fixed, and real capitals such as `NASA` never change |
-| **4. Settings window in English** | The Store and GitHub reach people who do not read Hebrew | S | The window follows the Windows language |
-| **5. Settings window on the Mac** | The menu has the basics, but no word check and no list of learned words | M | Same three pages as on Windows |
-| **6. A hint when it is not sure** | A small bubble near the caret, Tab to accept. Turns a miss into one key | L | It never takes focus or swallows a Tab nobody meant for it |
+| **1. Settings window on the Mac** | The menu has the basics, but no word check and no list of learned words | M | Same pages as on Windows |
+| **2. A hint when it is not sure** | A small bubble near the caret, Tab to accept. Turns a miss into one key, above all for messages of one word, where 12% are missed | L | It never takes focus or swallows a Tab nobody meant for it |
+| **3. Code-signed Windows installer** (owner) | People who download from GitHub still see the "unknown publisher" warning | S | The installer opens without it |
 
 ## Later
 

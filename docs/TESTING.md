@@ -6,6 +6,7 @@
 | `MacSessionTests` in the same project | The engine as the Mac app sees it: Mac key codes in, edits out | every push |
 | `store-package` job in `ci.yml` | The Windows Store package installs, starts and listens | every push |
 | `types-into-a-real-window` job in `mac.yml` | The built Mac app fixes real key presses in a text window, Terminal, Safari and Chrome, on three macOS versions | every push to `main` and pull request |
+| `types-into-a-real-window` job in `ci.yml` | The built Windows app fixes real key presses in a text window and the classic console | every push to `main` and pull request |
 | `tools/run-live.ps1` | The built Windows app fixes real key presses in a text window, Windows Terminal, the classic console and Chrome | by hand |
 | `tests/Benchmark` | How many words of real running text come out wrong. Run it before and after every change to detection | by hand, any system |
 | `tests/WindowShots` | What the settings window looks like | by hand |

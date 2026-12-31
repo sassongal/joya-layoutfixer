@@ -34,6 +34,9 @@ fixing two words together.
 Keys are Windows virtual-key codes everywhere in the engine. On a Mac, `MacKeys` translates. What each key prints is read from the
 layouts installed on the computer and put in `LayoutMap`, so both Hebrew layouts Windows ships work, and so does the Mac's.
 
+**Caps Lock** is part of a key (`KeyStroke.Caps`), and `LayoutMap` holds what each key prints with it. The screen is rendered with it, the meaning without it. When it
+was on by mistake the edit also says "turn it off".
+
 How a word is judged: [DETECTION.md](DETECTION.md).
 
 ## Windows

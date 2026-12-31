@@ -19,7 +19,8 @@ The rules for people and coding agents alike, including how to work on this at t
 [docs/DETECTION.md](docs/DETECTION.md) how a word is judged.
 
 `tools/run-live.ps1` builds the app, installs it and types into a real terminal and into Chrome. Leave the keyboard and mouse
-alone while it runs. `tests/WindowShots` draws the settings window to image files.
+alone while it runs. `tests/WindowShots` draws the settings window to image files. GitHub runs the typing test on every pull request, so
+you do not have to.
 
 ## Good places to help
 

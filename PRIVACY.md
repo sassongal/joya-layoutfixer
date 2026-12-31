@@ -16,6 +16,8 @@ screen, only to check that what you type is visible, so that it leaves hidden pa
 - Your settings, in `%APPDATA%\Joya-layoutfixer\settings.json`.
 - Words you undid or converted by hand, in the same file, so it learns your preferences. You can see and remove them in the
   app window. Nothing is learned in password fields, terminals or code editors.
+- Words you taught it from a text, if you did. You pick the file or paste the text; the app keeps only names and terms that repeat in
+  it and that its lists lack, not the text. You can remove them in the app.
 - A log of timings and errors. It never contains what you typed.
 
 On a Mac the settings are in `~/Library/Application Support/Joya-layoutfixer`, and there is no log.
@@ -39,7 +41,7 @@ its files inside its own package, and Windows deletes them when you uninstall.
 
 **מה היא קוראת.** כדי לזהות מילה שהוקלדה בפריסה הלא נכונה, התוכנה רואה את המקשים שאתם לוחצים בזמן שהיא פועלת. היא מחזיקה בזיכרון רק את המילים האחרונות, ורק כל עוד צריך אותן לתיקון או לביטול. בטרמינל היא גם בודקת שמה שהוקלד מופיע על המסך, כדי לא לגעת בסיסמאות מוסתרות.
 
-**מה נשמר, ורק במחשב שלכם.** ההגדרות, מילים שביטלתם או המרתם ידנית, ויומן של זמנים ושגיאות שלא כולל את מה שהקלדתם. את המילים אפשר לראות ולמחוק בחלון התוכנה. בשדות סיסמה, בטרמינלים ובעורכי קוד לא נלמד דבר.
+**מה נשמר, ורק במחשב שלכם.** ההגדרות, מילים שביקשתם ללמוד מטקסט שבחרתם (רק שמות ומונחים שחוזרים בו, לא הטקסט), מילים שביטלתם או המרתם ידנית, ויומן של זמנים ושגיאות שלא כולל את מה שהקלדתם. את המילים אפשר לראות ולמחוק בחלון התוכנה. בשדות סיסמה, בטרמינלים ובעורכי קוד לא נלמד דבר.
 
 **הלוח.** המרה ידנית של טקסט מסומן מעתיקה אותו, מדביקה את התוצאה ומחזירה ללוח את מה שהיה בו.
 

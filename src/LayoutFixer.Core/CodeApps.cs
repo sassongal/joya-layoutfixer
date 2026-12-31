@@ -32,7 +32,10 @@ public static class CodeApps
         "def class return import from async await const let var function func fn int str bool char void null none true false " +
         "if else elif for while do try catch except finally with switch case break continue new this self public private static " +
         "select insert update delete where join order by group limit table create drop alter " +
-        "src lib bin tmp usr etc var opt dist app api css html json yaml argv argc xhr pwsh uuid jwt jti nbf rhs lhs vcpu cwd ajv kbd yml toml env tsx jsx ts js cs md txt sh bat exe sql xml").Split(' '),
+        "src lib bin tmp usr etc var opt dist app api css html json yaml argv argc xhr pwsh uuid jwt jti nbf rhs lhs vcpu cwd ajv kbd yml toml env tsx jsx ts js cs md txt sh bat exe sql xml " +
+        // short names that turn up in code and spell something in Hebrew. Not pgo or cnv: פעם and במה are far more common
+        "nbrs kwds newurl newrow newcc drv pypy netrc btn pkt hsv hsl canv tcsh nvtx cfg cxx ctxt npz fnptr fptr ptrs avg btc nvm nvcc pkl fpu nntp " +
+        "tgz tbz ebx xbm pbm fsck rwx bzr cnf gdk authreq vba auxv bsr tmpv fputs").Split(' '),
         StringComparer.OrdinalIgnoreCase);
 
     public static bool IsTerm(string core) => Terms.Contains(core);

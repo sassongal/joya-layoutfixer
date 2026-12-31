@@ -26,7 +26,7 @@ Prefer not to install? Download **`Joya-layoutfixer-portable.zip`**, unzip it an
 > [!NOTE]
 > The app is not code-signed yet, so Windows may show a blue "Windows protected your PC" screen. Choose **More info → Run anyway** only if you downloaded it from this page. You can check that a file was built by this repository from this source code: `gh attestation verify Joya-layoutfixer-Setup.exe --repo sassongal/joya-layoutfixer`
 
-**You need:** Windows 10 or 11 (64-bit), with both an English and a Hebrew keyboard installed. Tested on Windows 11. The app's own window is in Hebrew.
+**You need:** Windows 10 or 11 (64-bit), with both an English and a Hebrew keyboard installed. Tested on Windows 11. The app speaks English and Hebrew.
 
 ## What it does
 
@@ -36,13 +36,15 @@ Prefer not to install? Download **`Joya-layoutfixer-portable.zip`**, unzip it an
 | **Switches the keyboard for you** | After a fix, the next word is already in the right language |
 | **Goes back when it understands** | Short or unclear words are fixed together with the next word that settles it |
 | **Undo with Backspace** | Press it right after a fix. Undo the same word twice and it is left alone for good |
+| **Notices Caps Lock** | `AKUO` and `hELLO` are fixed and Caps Lock goes off. `NASA` stays |
+| **Learns your words** | Give it a text you wrote, and the names and terms in it are fixed too |
 | **Fix by hand** | Press Shift twice to convert the last word, or text you selected |
 | **Works in terminals and code editors** | A careful mode built for commands, see below |
 | **Stays out of the way** | Off in password fields and full-screen games, and switchable per app |
 
 <p align="center">
   <img src="docs/images/window-status.png" alt="The main window: status, a box that checks what happens to a word, and recent fixes" width="49%">
-  <img src="docs/images/window-apps.png" alt="Per-app settings: normal, careful or off" width="49%">
+  <img src="docs/images/window-words.png" alt="Your words: add one, or learn names and terms from a text" width="49%">
 </p>
 
 ## Terminals and code editors
@@ -54,7 +56,7 @@ Here, changing a command is worse than missing a word, so Joya-layoutfixer uses 
 - It leaves hidden input alone. If the terminal does not show what you type, as at a password prompt, nothing is changed.
 - It knows common commands. `git status` typed on the Hebrew layout (`עןא דאשאוד`) is fixed, and `git status` typed correctly is left alone.
 
-We ran careful mode over 3.28 million words of real source code. It would have wrongly changed 65 of them.
+We ran careful mode over 12 million words of real source code. It would have wrongly changed about 1 in 10,000.
 
 ## Privacy
 
@@ -62,7 +64,7 @@ An app like this sees every key you press, so here is exactly what it does with 
 
 - **There is no network code in it.** No account, telemetry, cloud or AI service. It does not check for updates either; the button in the window just opens this site in your browser.
 - **Nothing you type is saved.** The list of recent fixes lives in memory and disappears when you quit. The log holds timings and errors, never words.
-- **One exception, and you control it:** words you undo or convert by hand are remembered in `%APPDATA%\Joya-layoutfixer\settings.json`, so it learns your preferences. You can see and remove them in the window. Nothing is learned in password fields, terminals or code editors.
+- **One exception, and you control it:** words you undo, convert by hand or teach it from a text are remembered in `%APPDATA%\Joya-layoutfixer\settings.json`, so it learns your preferences. You can see and remove them in the window. Nothing is learned in password fields, terminals or code editors.
 - **Password fields are skipped.** When it cannot tell whether a field is a password field, it does nothing until it can.
 
 The full [privacy policy](PRIVACY.md) says the same in more detail. The code is all here. Start with [`Engine.cs`](src/LayoutFixer.App/Engine.cs) and [`ContextGuard.cs`](src/LayoutFixer.App/ContextGuard.cs).
@@ -73,7 +75,7 @@ Every word you type is read twice: as it appears, and as it would look on the ot
 
 ## Known limits
 
-- **It misses some words.** In our tests on ordinary text, it recognised about 9 of 10 wrong-layout words on their own. Most of the rest are fixed together with the next word.
+- **It misses some words.** In a sentence, 3 words in 1,000 stayed wrong in our tests on 286,000 words of real text. A message of one word is harder: about 9 of 10 are recognised.
 - **Names and rare words** may need a double Shift the first times. Convert a word by hand twice and it is fixed automatically from then on.
 - **Hidden passwords in a terminal** are left alone in Windows Terminal and the classic console: when what you type does not appear on screen, nothing is fixed. Other terminals, and terminals inside code editors, do not let the app check. There, pause it before typing a passphrase that has spaces.
 - **Windows running as administrator** are not reachable from a normal app, so nothing is fixed there.
@@ -120,7 +122,7 @@ On a Mac, with Xcode and the .NET 10 SDK, run `mac/build.sh`. The app appears in
 | `src/LayoutFixer.App` | Keyboard hook, password detection, typing the fix, tray icon |
 | `src/LayoutFixer.Window` | The settings window |
 | `src/LayoutFixer.Bridge`, `mac` | The Mac app: the same engine, with a menu bar app in Swift |
-| `tests` | 293 automated tests, plus tests that type into real apps on Windows and Mac |
+| `tests` | 322 automated tests, plus tests that type into real apps on Windows and Mac |
 | `store` | The Microsoft Store package and its texts |
 
 ## Contributing

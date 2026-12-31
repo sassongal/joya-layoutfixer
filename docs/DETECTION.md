@@ -40,6 +40,17 @@ grammar or meaning.
 Terminals and code editors (`CodeApps`). Changing a command is worse than missing a word, so only Space can fix, never Enter or Tab.
 Evidence must be stronger, brackets and quotes stop it, known commands are never touched, and nothing is learned.
 
+## Caps Lock left on
+
+Two cases are fixed, and Caps Lock goes off with them: `hELLO`, which nobody types on purpose, and capitals that spell a Hebrew word (`AKUO`), on either layout.
+Capitals are often meant, so the Hebrew word needs 4 letters and 3 more evidence, and must be known. Of the 50,000 most common English words in capitals none
+changes; of 3,483 words really written in capitals 3 would (`CNRS`, `CFTC`), and only while Caps Lock itself is on. Never in careful mode.
+
+## The user's own words
+
+`MyWords.Learn` reads a text the user picked and keeps the words that the lists lack and that appear twice. It skips a word whose keys spell a word in the other
+language, since knowing it would start changing that one. The kept words count as fairly common ones.
+
 ## What it achieves
 
 | Measured on | Result | Checked by |
@@ -48,7 +59,7 @@ Evidence must be stronger, brackets and quotes stop it, known commands are never
 | Words on the wrong layout, one at a time | about 9 of 10 recognised | `WordModelTests`, every build |
 | Running text on the right layout, 286,000 words of news, comments and web pages | 39 changed | `tests/Benchmark`, by hand |
 | The same text started on the wrong layout | 0.3% left wrong | `tests/Benchmark`, by hand |
-| 3.28 million words of source code, careful mode | 65 changed | measured once for 2.2.0 |
+| 12.4 million words of source code, careful mode | 1,169 changed, about 1 in 10,000. 503 once the names it got wrong were added to `CodeApps` | measured by hand, December 2026 |
 
 Running text does so much better than single words because the first clear word takes the unclear ones before it along, and the keyboard is right from then on.
 
