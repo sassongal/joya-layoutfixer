@@ -38,6 +38,7 @@ internal static class Program
         form.Controls.Add(password);
         form.Shown += async (_, _) =>
         {
+        InputLanguage.CurrentInputLanguage = en; // before any key: a change of layout after one looks like the user's own choice
         Tap(0x7E, false); // F15, which no program uses. Windows hands over focus only after some input
         SetForegroundWindow(form.Handle);
         form.Activate();

@@ -107,7 +107,7 @@ internal static class OtherApps
             PostMessage(window, 0x50, IntPtr.Zero, test.HebrewLayout ? he : en); // WM_INPUTLANGCHANGEREQUEST
             await Task.Delay(500);
             if (which != "console" && ((long)GetKeyboardLayout(GetWindowThreadProcessId(window, out _)) & 0x3FF) != (test.HebrewLayout ? 0x0D : 0x09)) report.AppendLine($"note  {which}: the layout did not change");
-            if (!await Type(test.Keys)) { report.AppendLine($"STOP  {which}: the window lost focus"); break; }
+            if (!await Type(test.Keys)) { report.AppendLine($"STOP  {which}: the window lost focus to [{Title()}]"); break; }
             await Task.Delay(500);
             if (inTerminal) tap(0x0D, false);
             else if (which == "word") got.Add(((string)document!.Content.Text).Trim('\r'));
@@ -176,6 +176,8 @@ internal static class OtherApps
 
         void CloseOffice()
         {
+            tap(0x1B, false); // Excel answers nothing while a cell is being edited
+            Thread.Sleep(500);
             if (which == "word") { document!.Close(0); office!.Quit(0); }
             else { document!.Close(false); office!.Quit(); }
         }
