@@ -46,7 +46,7 @@ internal static class LayoutReader
                     buffer.Clear();
                     uint scan = Win32.MapVirtualKeyEx((uint)vk, 0, hkl);
                     int written = Win32.ToUnicodeEx((uint)vk, scan, state, buffer, buffer.Capacity, Win32.TOUNICODE_NO_STATE_CHANGE, hkl);
-                    if (written == 1 && !char.IsControl(buffer[0]))
+                    if (written == 1 && buffer.Length == 1 && !char.IsControl(buffer[0])) // a key that prints nothing may answer with an empty character
                     {
                         map.Add(lang, new KeyStroke(vk, shift, caps), buffer[0]);
                         if (!caps) mapped[(int)lang]++;
