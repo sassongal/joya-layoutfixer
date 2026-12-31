@@ -10,7 +10,6 @@ namespace LayoutFixer.Window;
 
 public partial class MainWindow : System.Windows.Window
 {
-    private static readonly (string Name, string Label)[] LogoChoices = [("check", "מטעות לתיקון"), ("cursor", "J הסמן"), ("keycap", "המקש")];
     private static readonly double[] Margins = [2.5, 0.5, -1.0]; // careful, balanced (the default), eager
 
     private readonly IAppControl _app;
@@ -27,7 +26,9 @@ public partial class MainWindow : System.Windows.Window
         MidWord.IsChecked = s.MidWordFix;
         Sensitivity.SelectedIndex = s.AutoFixMargin > 1.5 ? 0 : s.AutoFixMargin < 0 ? 2 : 1;
         HotkeyBox.SelectedIndex = s.Hotkey == ManualHotkey.Pause ? 1 : 0;
-        ShowLogos();
+        LogoImage.Source = Logo(128);
+        Icon = Logo(64);
+        if (app.FromStore) SiteButton.Content = "קוד המקור ב-GitHub";
         TestWord(this, null!);
         Refresh();
         _loading = false;
@@ -66,7 +67,7 @@ public partial class MainWindow : System.Windows.Window
         PauseButton.Content = paused ? "המשך עכשיו" : "הפסקה לשעה";
         string? reason = _app.OffReason;
         bool on = s.AutoFixEnabled && reason is null;
-        Dot.Fill = Paint(on ? "#14835A" : "#C0392B");
+        Dot.Fill = Paint(on ? "#1E9E6A" : "#C0392B");
         StatusText.Text = on ? "פעיל" : s.AutoFixEnabled ? "מושהה" : "כבוי";
         string app = _app.AppName.Length > 0 ? Isolate(AppLabel(_app.AppName)) : "";
         StatusNote.Text = !on && s.AutoFixEnabled ? reason : app.Length == 0 ? "" : _app.IsCareful ? $"באפליקציה האחרונה, {app}: מצב זהיר" : $"באפליקציה האחרונה, {app}: מצב רגיל";
@@ -82,7 +83,7 @@ public partial class MainWindow : System.Windows.Window
     /// Opens the browser. The app itself never connects to anything.
     private void OpenSite(object sender, RoutedEventArgs e)
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/sassongal/joya-layoutfixer/releases/latest") { UseShellExecute = true }); }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/sassongal/joya-layoutfixer" + (_app.FromStore ? "" : "/releases/latest")) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception) { } // no browser
     }
 
@@ -200,31 +201,13 @@ public partial class MainWindow : System.Windows.Window
         }
     }
 
-    // ---- logo ----
-
-    private ImageSource Picture(string name, int size)
+    private ImageSource Logo(int size)
     {
         var image = new BitmapImage();
         image.BeginInit();
         image.CacheOption = BitmapCacheOption.OnLoad;
-        image.StreamSource = new MemoryStream(_app.LogoPng(name, size));
+        image.StreamSource = new MemoryStream(_app.LogoPng(size));
         image.EndInit();
         return image;
-    }
-
-    private void ShowLogos()
-    {
-        Logo.Source = Picture(_app.Settings.Logo, 128);
-        Icon = Picture(_app.Settings.Logo, 64);
-        Logos.Children.Clear();
-        foreach (var (name, label) in LogoChoices)
-        {
-            var content = new StackPanel();
-            content.Children.Add(new Image { Source = Picture(name, 128), Width = 56, Height = 56, FlowDirection = FlowDirection.LeftToRight });
-            content.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
-            var button = new Button { Content = content, Margin = new Thickness(0, 0, 10, 0), Background = Paint(name == _app.Settings.Logo ? "#CFE9DD" : "#F0F2F7"), MinWidth = 130 };
-            button.Click += (_, _) => { _app.Settings.Logo = name; _app.Apply(); ShowLogos(); };
-            Logos.Children.Add(button);
-        }
     }
 }

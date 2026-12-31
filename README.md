@@ -51,6 +51,7 @@ Here, changing a command is worse than missing a word, so Joya-layoutfixer uses 
 
 - It fixes only after a space. It never touches anything on Enter or Tab, so a command cannot change as it runs.
 - It needs stronger evidence before it acts.
+- It leaves hidden input alone. If the terminal does not show what you type, as at a password prompt, nothing is changed.
 - It knows common commands. `git status` typed on the Hebrew layout (`עןא דאשאוד`) is fixed, and `git status` typed correctly is left alone.
 
 We ran careful mode over 3.28 million words of real source code. It would have wrongly changed 65 of them.
@@ -64,7 +65,7 @@ An app like this sees every key you press, so here is exactly what it does with 
 - **One exception, and you control it:** words you undo or convert by hand are remembered in `%APPDATA%\Joya-layoutfixer\settings.json`, so it learns your preferences. You can see and remove them in the window. Nothing is learned in password fields, terminals or code editors.
 - **Password fields are skipped.** When it cannot tell whether a field is a password field, it does nothing until it can.
 
-The code is all here. Start with [`Engine.cs`](src/LayoutFixer.App/Engine.cs) and [`ContextGuard.cs`](src/LayoutFixer.App/ContextGuard.cs).
+The full [privacy policy](PRIVACY.md) says the same in more detail. The code is all here. Start with [`Engine.cs`](src/LayoutFixer.App/Engine.cs) and [`ContextGuard.cs`](src/LayoutFixer.App/ContextGuard.cs).
 
 ## How it decides
 
@@ -74,7 +75,7 @@ Every word you type is read twice: as it appears, and as it would look on the ot
 
 - **It misses some words.** In our tests on ordinary text, it recognised about 9 of 10 wrong-layout words on their own. Most of the rest are fixed together with the next word.
 - **Names and rare words** may need a double Shift the first times. Convert a word by hand twice and it is fixed automatically from then on.
-- **Passwords typed into a terminal** cannot be detected, because a terminal does not say it is asking for one. A password with no spaces is safe, since nothing is changed on Enter. If yours has spaces, pause the app first.
+- **Hidden passwords in a terminal** are left alone in Windows Terminal and the classic console: when what you type does not appear on screen, nothing is fixed. Other terminals, and terminals inside code editors, do not let the app check. There, pause it before typing a passphrase that has spaces.
 - **Windows running as administrator** are not reachable from a normal app, so nothing is fixed there.
 - **Windows only.** A Mac version is being explored. The detection engine is already separate from the Windows parts.
 
@@ -117,6 +118,7 @@ dotnet run --project src/LayoutFixer.App -- --window
 | `src/LayoutFixer.App` | Keyboard hook, password detection, typing the fix, tray icon |
 | `src/LayoutFixer.Window` | The settings window |
 | `tests` | 268 automated tests, plus a test that types into real apps |
+| `store` | The Microsoft Store package and its texts |
 
 ## Contributing
 

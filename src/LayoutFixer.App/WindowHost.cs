@@ -17,14 +17,15 @@ internal sealed class WindowHost(Engine engine, Settings settings) : IAppControl
     public IReadOnlyCollection<string> SeenApps => [.. engine.SeenApps];
     public DateTime? PausedUntil { get => engine.PausedUntil; set => engine.PausedUntil = value; }
     public string Version => typeof(Program).Assembly.GetName().Version!.ToString(3);
-    public byte[] LogoPng(string name, int size) => TrayIcons.Png(name, size);
+    public byte[] LogoPng(int size) => TrayIcons.Png(size);
+    public bool FromStore => Startup.IsPackaged;
     public void Apply() => engine.ApplySettings();
 
     public void SetStartup(bool enabled)
     {
         settings.StartWithWindows = enabled;
         Apply();
-        Task.Run(() => { try { Startup.Apply(enabled); } catch (Exception ex) { Log.Error(ex, "startup entry"); } });
+        Task.Run(() => { try { Startup.Change(enabled); } catch (Exception ex) { Log.Error(ex, "startup entry"); } });
     }
 
     public WordTest Test(string word)

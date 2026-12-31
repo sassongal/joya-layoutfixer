@@ -34,9 +34,6 @@ public sealed class Settings
     }
     public bool StartWithWindows { get; set; } = false;
 
-    /// Which of the drawn logos the tray and the window show.
-    public string Logo { get; set; } = "check";
-
     /// 0 in files written before careful mode existed; see <see cref="Upgrade"/>.
     public int SettingsVersion { get; set; }
 
@@ -71,7 +68,6 @@ public sealed class Settings
         MidWordMinKeys = edited.MidWordMinKeys;
         ExcludedProcesses = edited.ExcludedProcesses;
         CarefulProcesses = edited.CarefulProcesses;
-        Logo = edited.Logo;
     }
 }
 
@@ -185,7 +181,7 @@ public sealed class SettingsStore
         try
         {
             var settings = JsonSerializer.Deserialize<Settings>(bytes, Options);
-            return settings is { Learned: not null, ExcludedProcesses: not null, CarefulProcesses: not null, Logo: not null } ? settings : null;
+            return settings is { Learned: not null, ExcludedProcesses: not null, CarefulProcesses: not null } ? settings : null;
         }
         catch (JsonException)
         {

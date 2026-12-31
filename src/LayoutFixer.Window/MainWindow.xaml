@@ -3,14 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Joya-layoutfixer" Width="900" Height="640" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" FontFamily="Segoe UI" FontSize="15"
-        Background="#F5F6FA" Foreground="#141B34" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        Background="#F5F6FA" Foreground="#0E1726" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <Style TargetType="TextBlock" x:Key="Title"><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,18"/></Style>
     <Style TargetType="TextBlock" x:Key="Head"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
     <Style TargetType="TextBlock" x:Key="Note"><Setter Property="Foreground" Value="#59627A"/><Setter Property="FontSize" Value="13.5"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
     <Style TargetType="Border" x:Key="Card"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="12"/><Setter Property="BorderBrush" Value="#E1E5EE"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="20,16"/><Setter Property="Margin" Value="0,0,0,14"/></Style>
     <Style TargetType="Button">
-      <Setter Property="Padding" Value="16,8"/><Setter Property="Background" Value="#E9ECF4"/><Setter Property="Foreground" Value="#141B34"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="16,8"/><Setter Property="Background" Value="#E9ECF4"/><Setter Property="Foreground" Value="#0E1726"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value=".85"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#2F6BFF"/></Trigger></ControlTemplate.Triggers>
@@ -20,7 +20,7 @@
       <Setter Property="Foreground" Value="#C9D0E6"/><Setter Property="FontSize" Value="16"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
         <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="14,10" Margin="0,2" BorderThickness="2" BorderBrush="Transparent"><ContentPresenter/></Border>
-        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1F2947"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#2B3760"/><Setter Property="Foreground" Value="White"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#4BE3A0"/></Trigger></ControlTemplate.Triggers>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1A2740"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#22355A"/><Setter Property="Foreground" Value="White"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#7DB1FF"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="CheckBox" x:Key="Switch">
@@ -30,20 +30,20 @@
           <Border x:Name="t" Width="44" Height="24" CornerRadius="12" Background="#8D95A8" VerticalAlignment="Center" BorderThickness="2" BorderBrush="Transparent"><Ellipse x:Name="k" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="2,0"/></Border>
           <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
         </StackPanel>
-        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="t" Property="Background" Value="#14835A"/><Setter TargetName="k" Property="HorizontalAlignment" Value="Right"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="t" Property="BorderBrush" Value="#2F6BFF"/></Trigger></ControlTemplate.Triggers>
+        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="t" Property="Background" Value="#1F6FEB"/><Setter TargetName="k" Property="HorizontalAlignment" Value="Right"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="t" Property="BorderBrush" Value="#2F6BFF"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="TextBox"><Setter Property="Padding" Value="10,8"/><Setter Property="BorderBrush" Value="#B4BBCB"/><Setter Property="FontSize" Value="17"/></Style>
   </Window.Resources>
   <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition/></Grid.ColumnDefinitions>
-    <Border Background="#141B34">
+    <Border Background="#0E1726">
       <DockPanel Margin="14,20">
         <StackPanel DockPanel.Dock="Top" Margin="6,0,0,22" HorizontalAlignment="Left">
-          <Image x:Name="Logo" Width="52" Height="52" HorizontalAlignment="Left" FlowDirection="LeftToRight"/>
+          <Image x:Name="LogoImage" Width="52" Height="52" HorizontalAlignment="Left" FlowDirection="LeftToRight"/>
           <TextBlock Text="Joya-layoutfixer" Foreground="White" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,0"/>
         </StackPanel>
-        <Button DockPanel.Dock="Bottom" Background="Transparent" Foreground="#C9D0E6" FontSize="13" HorizontalAlignment="Left" Padding="12,6" Content="לעדכונים ולקוד ב-GitHub" Click="OpenSite"/>
+        <Button DockPanel.Dock="Bottom" Background="Transparent" Foreground="#C9D0E6" FontSize="13" HorizontalAlignment="Left" Padding="12,6" x:Name="SiteButton" Content="לעדכונים ולקוד ב-GitHub" Click="OpenSite"/>
         <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Foreground="#9AA5C4" FontSize="13" Margin="14,0"/>
         <StackPanel x:Name="Nav">
           <RadioButton Style="{StaticResource Nav}" Content="מצב" Tag="0" IsChecked="True" Checked="Navigate"/>
@@ -90,9 +90,6 @@
       </DockPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32,26" Visibility="Collapsed"><StackPanel>
         <TextBlock Style="{StaticResource Title}" Text="הגדרות"/>
-        <Border Style="{StaticResource Card}"><StackPanel>
-          <TextBlock Style="{StaticResource Head}" Text="לוגו"/><StackPanel x:Name="Logos" Orientation="Horizontal"/>
-        </StackPanel></Border>
         <Border Style="{StaticResource Card}"><StackPanel>
           <TextBlock Style="{StaticResource Head}" Text="רגישות"/>
           <ComboBox x:Name="Sensitivity" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="SettingChanged" AutomationProperties.Name="רגישות"><ComboBoxItem Content="זהירה: פחות תיקונים שגויים"/><ComboBoxItem Content="מאוזנת (מומלץ)"/><ComboBoxItem Content="נמרצת: פחות פספוסים"/></ComboBox>

@@ -5,47 +5,28 @@ using System.Runtime.InteropServices;
 
 namespace LayoutFixer.App;
 
-/// Draws the logo directions. The tray, the window and app.ico (Joya-layoutfixer.exe --write-icon path logo) come from here.
+/// Draws the logo: one keyboard key that carries both letters. The tray, the window, the Store pictures and app.ico
+/// (Joya-layoutfixer.exe --write-icon path [size]) all come from here.
 internal static class TrayIcons
 {
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr handle);
 
-    private sealed record Line(string Path, Color Color, float Width);
+    private const string A = "M 50.7 146 L 74.6 65 L 85.7 65 L 109.6 146 M 59 120.2 L 101.3 120.2";
+    private const string Alef = "M 140 88 L 198 172 M 196 88 C 200 112 190 124 176 130 M 142 172 C 138 146 148 134 162 126";
+    private static readonly Color Ink = Hex(0x0E1726), Blue = Hex(0x1F7AFF);
 
-    /// Tile: top and bottom colour. SmallScale: how much the drawing grows where every pixel counts (32 px and below).
-    private sealed record Mark(Color Top, Color Bottom, float SmallScale, Line[] Lines);
-
-    private static readonly Dictionary<string, Mark> Marks = new()
+    public static byte[] Png(int size)
     {
-        ["keycap"] = new(Hex(0xFFFFFF), Hex(0xE6EBF2), 1.22f,
-        [
-            new("M 48 150 L 74 62 L 86 62 L 112 150 M 57 122 L 103 122", Hex(0x0E1726), 19),
-            new("M 142 72 L 206 162 M 198 72 C 202 98 192 112 176 118 M 144 162 C 140 134 150 120 164 113", Hex(0x1F7AFF), 19),
-        ]),
-        ["cursor"] = new(Hex(0x0FB5A2), Hex(0x0B5C74), 1.18f,
-        [
-            new("M 112 62 L 180 62", Hex(0xFFD166), 28),
-            new("M 146 62 L 146 146 C 146 200 70 200 70 146", Color.White, 28),
-        ]),
-        ["check"] = new(Hex(0x141B34), Hex(0x141B34), 1.18f,
-        [
-            new("M 40 140 C 50 114.7 60 114.7 70 140 C 80 165.3 90 165.3 100 140", Hex(0xFF6B5E), 28),
-            new("M 100 140 L 132 178 L 212 78", Hex(0x4BE3A0), 28),
-        ]),
-    };
-
-    public static byte[] Png(string name, int size)
-    {
-        using var bitmap = Draw(name, size, on: true);
+        using var bitmap = Draw(size, on: true);
         using var stream = new MemoryStream();
         bitmap.Save(stream, ImageFormat.Png);
         return stream.ToArray();
     }
 
     /// Colour while auto-fix is on, grey while it is off.
-    public static Icon Create(string name, bool on)
+    public static Icon Create(bool on)
     {
-        using var bitmap = Draw(name, SystemInformation.SmallIconSize.Width, on);
+        using var bitmap = Draw(SystemInformation.SmallIconSize.Width, on);
         IntPtr handle = bitmap.GetHicon();
         try
         {
@@ -59,12 +40,12 @@ internal static class TrayIcons
     }
 
     /// An .ico file with one image per size.
-    public static void WriteIcon(string path, string name)
+    public static void WriteIcon(string path)
     {
         int[] sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
         var images = sizes.Select(size =>
         {
-            using var bitmap = Draw(name, size, on: true);
+            using var bitmap = Draw(size, on: true);
             using var image = new MemoryStream();
             if (size == 256) bitmap.Save(image, ImageFormat.Png);
             else WriteDib(bitmap, image);
@@ -106,42 +87,59 @@ internal static class TrayIcons
         file.Write(new byte[(size + 31) / 32 * 4 * size]);
     }
 
-    private static Bitmap Draw(string name, int size, bool on)
+    private static Bitmap Draw(int size, bool on)
     {
-        var mark = Marks.GetValueOrDefault(name) ?? Marks["check"];
         var bitmap = new Bitmap(size, size);
         using var g = Graphics.FromImage(bitmap);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.ScaleTransform(size / 256f, size / 256f);
 
-        bool small = size <= 32;
-        float edge = small ? 0 : 8, side = 256 - 2 * edge, d = 116;
-        using (var tile = new GraphicsPath())
+        bool small = size <= 32; // every pixel counts: no margin, no inner frame, larger letters
+        var face = small ? new RectangleF(0, 0, 256, 232) : new RectangleF(10, 8, 236, 222);
+        using (var side = Rounded(small ? new RectangleF(0, 20, 256, 236) : new RectangleF(10, 14, 236, 234), 54))
+        using (var shade = new SolidBrush(on ? Hex(small ? 0x8FA0B8 : 0xB9C4D3) : Hex(0x6E6E76)))
+            g.FillPath(shade, side);
+        using (var top = Rounded(face, 54))
+        using (var fill = new LinearGradientBrush(new PointF(0, face.Top - 1), new PointF(0, face.Bottom + 1),
+            on ? Color.White : Hex(0xC9C9D0), on ? Hex(small ? 0xF4F7FB : 0xE6EBF2) : Hex(0xA9A9B2)))
+            g.FillPath(fill, top);
+        if (!small)
         {
-            tile.AddArc(edge, edge, d, d, 180, 90);
-            tile.AddArc(edge + side - d, edge, d, d, 270, 90);
-            tile.AddArc(edge + side - d, edge + side - d, d, d, 0, 90);
-            tile.AddArc(edge, edge + side - d, d, d, 90, 90);
-            tile.CloseFigure();
-            using var fill = new LinearGradientBrush(new PointF(0, -1), new PointF(0, 257),
-                on ? mark.Top : Hex(0x7C7C85), on ? mark.Bottom : Hex(0x5A5A63));
-            g.FillPath(fill, tile);
+            using var inner = Rounded(new RectangleF(34, 22, 188, 176), 38);
+            using var white = new SolidBrush(on ? Color.White : Hex(0xD6D6DC));
+            using var edge = new Pen(on ? Hex(0xD5DDE8) : Hex(0xB4B4BC), 4);
+            g.FillPath(white, inner);
+            g.DrawPath(edge, inner);
         }
-        if (small)
+        else
         {
-            g.TranslateTransform(128, 128);
-            g.ScaleTransform(mark.SmallScale, mark.SmallScale);
-            g.TranslateTransform(-128, -128);
+            g.TranslateTransform(128, 116);
+            g.ScaleTransform(1.34f, 1.34f);
+            g.TranslateTransform(-124.5f, -118.5f);
         }
-        foreach (var line in mark.Lines)
-        {
-            using var pen = new Pen(on ? line.Color : Hex(0xE4E4EA), line.Width)
-                { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-            using var path = Parse(line.Path);
-            g.DrawPath(pen, path);
-        }
+        Line(g, A, on ? Ink : Hex(0x55555E), small ? 20 : 17.5f);
+        Line(g, Alef, on ? Blue : Hex(0x55555E), small ? 20 : 18);
         return bitmap;
+    }
+
+    private static void Line(Graphics g, string data, Color color, float width)
+    {
+        using var pen = new Pen(color, width) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        using var path = Parse(data);
+        g.DrawPath(pen, path);
+    }
+
+    private static GraphicsPath Rounded(RectangleF r, float radius)
+    {
+        float d = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(r.Left, r.Top, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     /// Absolute M, L and C commands separated by spaces.

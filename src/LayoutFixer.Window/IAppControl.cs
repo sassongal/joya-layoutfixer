@@ -16,7 +16,10 @@ public interface IAppControl
     IReadOnlyCollection<string> SeenApps { get; }
     DateTime? PausedUntil { get; set; }
     string Version { get; }
-    byte[] LogoPng(string name, int size);
+    byte[] LogoPng(int size);
+
+    /// Installed from the Microsoft Store: Windows then controls updates and starting with the computer.
+    bool FromStore { get; }
     void Apply();
     void SetStartup(bool enabled);
     WordTest Test(string word);

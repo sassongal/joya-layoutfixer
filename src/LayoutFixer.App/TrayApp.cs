@@ -13,8 +13,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly Settings _settings;
     private readonly SettingsStore _store;
     private readonly NotifyIcon _icon;
-    private Icon _onIcon, _offIcon;
-    private string _logo;
+    private readonly Icon _onIcon = TrayIcons.Create(on: true), _offIcon = TrayIcons.Create(on: false);
     private readonly WindowHost _window;
     private readonly System.Windows.Forms.Timer _watchdog = new() { Interval = 5000 };
     private readonly System.Windows.Forms.Timer _contextCheck = new() { Interval = 1000 };
@@ -24,9 +23,6 @@ internal sealed class TrayApp : ApplicationContext
 
     public TrayApp(Engine engine, Settings settings, SettingsStore store, bool showWindow)
     {
-        _logo = settings.Logo;
-        _onIcon = TrayIcons.Create(_logo, on: true);
-        _offIcon = TrayIcons.Create(_logo, on: false);
         _window = new WindowHost(engine, settings);
         _engine = engine;
         _settings = settings;
@@ -112,7 +108,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         lock (_startupLock)
         {
-            try { Startup.Apply(Volatile.Read(ref _startWithWindows)); }
+            try { Startup.Change(Volatile.Read(ref _startWithWindows)); }
             catch (Exception ex) { Log.Error(ex, "startup entry"); }
         }
     }
@@ -135,16 +131,6 @@ internal sealed class TrayApp : ApplicationContext
 
     private void UpdateIcon()
     {
-        if (_settings.Logo != _logo)
-        {
-            _logo = _settings.Logo;
-            (var oldOn, var oldOff) = (_onIcon, _offIcon);
-            _onIcon = TrayIcons.Create(_logo, on: true);
-            _offIcon = TrayIcons.Create(_logo, on: false);
-            _icon.Icon = _onIcon;
-            oldOn.Dispose();
-            oldOff.Dispose();
-        }
         var icon = _settings.AutoFixEnabled && _engine.PausedUntil is null ? _onIcon : _offIcon;
         if (_icon.Icon != icon) _icon.Icon = icon;
         UpdateStatus();

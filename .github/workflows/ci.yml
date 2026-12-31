@@ -2,13 +2,55 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: 10.0.x }
       - run: dotnet build src/LayoutFixer.App -c Release
       - run: dotnet test tests/LayoutFixer.Core.Tests -c Release
+
+  store-package:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: 10.0.x }
+      - run: >
+          dotnet publish src/LayoutFixer.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o artifacts/selfcontained
+      - name: Build and sign with a test certificate
+        run: |
+          $version = ([xml](Get-Content src/LayoutFixer.App/LayoutFixer.App.csproj)).Project.PropertyGroup.Version
+          store/build-msix.ps1 -Version "$version".Trim() -TestSign
+      - name: Install and start it as a user would
+        run: |
+          Set-WinUserLanguageList en-US, he-IL -Force
+          Import-Certificate artifacts/test-certificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Add-AppxPackage artifacts/release/Joya-layoutfixer-Store.msix
+          $package = Get-AppxPackage JoyaTech.Joya-layoutfixer
+          Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!App"
+          Start-Sleep 15
+          $log = Get-ChildItem "$env:LOCALAPPDATA\Packages\$($package.PackageFamilyName)\LocalCache\Roaming\Joya-layoutfixer\log.txt", "$env:APPDATA\Joya-layoutfixer\log.txt" -ErrorAction Ignore | Get-Content
+          $log
+          if (-not (Get-Process Joya-layoutfixer -ErrorAction Ignore)) { throw 'the app is not running' }
+          if (-not ($log -match 'hooks installed')) { throw 'the app did not start listening' }
+          Stop-Process -Name Joya-layoutfixer
+          Remove-AppxPackage $package
+      - name: Windows App Certification Kit
+        continue-on-error: true
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          & $kit reset | Out-Null
+          & $kit test -appxpackagepath "$PWD\artifacts\release\Joya-layoutfixer-Store.msix" -reportoutputpath "$PWD\artifacts\certification.xml" | Select-Object -Last 5
+          [xml]$report = Get-Content artifacts\certification.xml
+          "OVERALL: $($report.REPORT.OVERALL_RESULT)"
+          $report.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText)  $($_.NAME)" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: store-package, path: artifacts/release/*.msix, if-no-files-found: error }
