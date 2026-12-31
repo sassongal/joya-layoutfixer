@@ -58,6 +58,9 @@ public sealed class Detector
     /// Fewest keys before the mid-word check (<see cref="EvaluatePrefix"/>) may fire.
     public int MinPrefixKeys { get; set; } = 3;
 
+    /// Is this a word in that language, the user's own words included?
+    public bool IsWord(Lang lang, string core, LearnedWords? learned = null) => (lang == Lang.En ? _enModel : _heModel)?.Judge(core, learned ?? _learned).Known ?? For(lang).IsKnown(core);
+
     public Lexicon For(Lang lang) => lang == Lang.En ? _en : _he;
 
     /// Decide about a finished word that was typed while <paramref name="typedIn"/> was the active layout.
@@ -85,7 +88,7 @@ public sealed class Detector
         if (careful)
         {
             if (typedIn == Lang.En && (CodeApps.IsTerm(typedCore) || typed.AsSpan().IndexOfAny("()[]{}`\"?!:") >= 0)) return Verdict.None;
-            if (typedIn == Lang.He && altCore == alt && CodeApps.IsTerm(altCore) && !(_heModel?.Judge(typedCore).Known ?? _he.IsKnown(typedCore)))
+            if (typedIn == Lang.He && altCore == alt && CodeApps.IsTerm(altCore) && !(_heModel?.Judge(typedCore, _learned).Known ?? _he.IsKnown(typedCore)))
                 return new Verdict(true, target, alt, false) { Evidence = KnownWord + CarefulExtra };
         }
 
@@ -117,12 +120,12 @@ public sealed class Detector
         if (_learned.IsNeverFix(typedIn, TokenFilter.Core(_map.Render(keys, typedIn)))) return Verdict.None;
 
         if (keys[0].Shift)
-            return typedIn == Lang.En && englishCore.Length >= 4 && !keys.Skip(1).Any(key => key.Shift) && _enModel.Judge(englishCore).Known
+            return typedIn == Lang.En && englishCore.Length >= 4 && !keys.Skip(1).Any(key => key.Shift) && _enModel.Judge(englishCore, _learned).Known
                 ? new Verdict(true, Lang.En, english, false) { CapsOff = true } : Verdict.None;
         if (keys.Any(key => key.Shift) || hebrewCore.Length < 2 || !hebrewCore.All(char.IsLetter) || TokenFilter.LooksLikeCode(english)) return Verdict.None;
 
-        var (hebrewP, known) = _heModel.Judge(hebrewCore);
-        var (englishP, isEnglish) = _enModel.Judge(englishCore);
+        var (hebrewP, known) = _heModel.Judge(hebrewCore, _learned);
+        var (englishP, isEnglish) = _enModel.Judge(englishCore, _learned);
         double evidence = hebrewP - englishP;
         if (!known || evidence <= WeakKnown) return Verdict.None;
         bool fix = hebrewCore.Length >= 4 && evidence >= (isEnglish ? TypedIsAWord : KnownWord) + CapsExtra;
@@ -140,8 +143,8 @@ public sealed class Detector
     {
         Verdict Weak(double evidence) => new(false, target, alt, true) { Evidence = evidence };
 
-        var (typedP, typedKnown) = source.Judge(typedCore);
-        var (altP, altKnown) = destination.Judge(altCore);
+        var (typedP, typedKnown) = source.Judge(typedCore, _learned);
+        var (altP, altKnown) = destination.Judge(altCore, _learned);
         double evidence = altP - typedP;
         if (altCore.Length == 2 && (careful || !WordModel.IsShortFixTarget(target, altCore)))
             return WordModel.IsShortWord(target, altCore) && evidence > WeakKnown ? Weak(evidence) : Verdict.None with { Evidence = evidence };

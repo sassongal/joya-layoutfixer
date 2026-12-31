@@ -21,6 +21,10 @@ public sealed class LearnedWords
     private Dictionary<string, int> _undoCounts = new(StringComparer.Ordinal);
     public Dictionary<string, int> UndoCounts { get => _undoCounts; set => _undoCounts = value ?? new(StringComparer.Ordinal); }
 
+    /// Words from a text the user chose to teach the app ("he:ברייטסייד"). They exist, as far as this user is concerned.
+    private HashSet<string> _myWords = new(StringComparer.Ordinal);
+    public HashSet<string> MyWords { get => _myWords; set => _myWords = value ?? new(StringComparer.Ordinal); }
+
     public event Action? Changed;
 
     public static string Key(Lang lang, string core) => (lang == Lang.En ? "en:" : "he:") + WordList.Normalize(lang, core);
@@ -51,6 +55,24 @@ public sealed class LearnedWords
     public bool IsAlwaysFix(Lang lang, string core)
     {
         lock (SyncRoot) return AlwaysFix.Contains(Key(lang, core));
+    }
+
+    /// <paramref name="word"/> is normalized already.
+    public bool IsMine(Lang lang, string word)
+    {
+        lock (SyncRoot) return MyWords.Count > 0 && MyWords.Contains((lang == Lang.En ? "en:" : "he:") + word);
+    }
+
+    public void AddMyWords(IEnumerable<string> keys)
+    {
+        lock (SyncRoot) MyWords.UnionWith(keys);
+        Changed?.Invoke();
+    }
+
+    public void ForgetMyWords()
+    {
+        lock (SyncRoot) MyWords.Clear();
+        Changed?.Invoke();
     }
 
     /// The user undid an automatic fix of this word. The second time it goes to never-fix.
@@ -94,6 +116,7 @@ public sealed class LearnedWords
             AlwaysFix.Remove(key);
             UndoCounts.Remove(key);
             ManualFixCounts.Remove(key);
+            MyWords.Remove(key);
         }
         Changed?.Invoke();
     }

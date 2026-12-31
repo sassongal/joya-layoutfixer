@@ -11,6 +11,7 @@ public sealed class WordModel
     private const double PrefixPenalty = 2.5;      // log cost of a stripped Hebrew prefix or English suffix
     private const double ContractionPenalty = 1.5;
     private const double StretchPenalty = 2;       // log cost of "soooo" instead of "so"
+    private const long MyWordEnglish = 6000, MyWordHebrew = 1500; // the count of a fairly common word, as in tools/build-model-lists.py
     private const double JunkPenalty = 6;          // a part between hyphens with no letters in it
 
     private static readonly HashSet<string> Contractions = new(StringComparer.Ordinal) { "t", "s", "m", "re", "ve", "ll", "d" };
@@ -65,7 +66,8 @@ public sealed class WordModel
         lang == Lang.En ? FixEnglish.Contains(core.ToLowerInvariant()) : FixHebrew.Contains(core);
 
     /// Natural-log probability of <paramref name="core"/> (hyphenated words: of all parts) and whether every part is known.
-    public (double LogProbability, bool Known) Judge(string core)
+    /// <paramref name="mine"/>: the user's own words count as known too.
+    public (double LogProbability, bool Known) Judge(string core, LearnedWords? mine = null)
     {
         double sum = 0;
         bool known = true;
@@ -74,7 +76,7 @@ public sealed class WordModel
         {
             string part = TokenFilter.Core(raw);
             if (part.Length == 0) { sum -= JunkPenalty; continue; }
-            var (p, k) = JudgePart(part);
+            var (p, k) = JudgePart(part, mine);
             sum += p;
             known &= k;
             parts++;
@@ -82,12 +84,12 @@ public sealed class WordModel
         return (sum, known && parts > 0);
     }
 
-    private (double, bool) JudgePart(string part)
+    private (double, bool) JudgePart(string part, LearnedWords? mine)
     {
-        if (!IsStretched(part)) return JudgeWord(part);
+        if (!IsStretched(part)) return JudgeWord(part, mine);
         // "דייייי", "soooo": judged as the word it stretches, with one or two of the repeated letter.
-        var (one, oneKnown) = JudgeWord(Squeeze(part, 1));
-        var (two, twoKnown) = JudgeWord(Squeeze(part, 2));
+        var (one, oneKnown) = JudgeWord(Squeeze(part, 1), mine);
+        var (two, twoKnown) = JudgeWord(Squeeze(part, 2), mine);
         return oneKnown == twoKnown ? (Math.Max(one, two) - StretchPenalty, oneKnown) : ((oneKnown ? one : two) - StretchPenalty, true);
     }
 
@@ -112,7 +114,7 @@ public sealed class WordModel
         return result.ToString();
     }
 
-    private (double, bool) JudgeWord(string part)
+    private (double, bool) JudgeWord(string part, LearnedWords? mine)
     {
         bool acronym = false;
         string word;
@@ -137,7 +139,7 @@ public sealed class WordModel
         bool first = true;
         foreach (var candidate in _lang == Lang.En ? Lexicon.EnglishStems(word).Prepend(word) : HebrewMorphology.Candidates(word))
         {
-            if ((first || candidate.Length >= 3) && _frequency.TryGetValue(candidate, out var freq))
+            if ((first || candidate.Length >= 3) && TryGetFrequency(candidate, mine, out var freq))
                 best = Math.Max(best, LogFrequency(freq) - (first ? 0 : PrefixPenalty));
             first = false;
         }
@@ -146,6 +148,13 @@ public sealed class WordModel
         // The letters of an acronym follow no pattern, so the letter model must not punish it.
         if (acronym && word.Length <= 5) letters = Math.Max(letters, -3.2 * word.Length - 2);
         return (Math.Max(best, letters), known);
+    }
+
+    private bool TryGetFrequency(string word, LearnedWords? mine, out long frequency)
+    {
+        if (_frequency.TryGetValue(word, out frequency)) return true;
+        frequency = _lang == Lang.En ? MyWordEnglish : MyWordHebrew;
+        return mine is not null && mine.IsMine(_lang, word);
     }
 
     private double LogFrequency(long freq) => Math.Log(freq / _total);

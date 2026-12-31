@@ -7,18 +7,21 @@ var map = LayoutMap.CreateStandard();
 StreamReader Open(string file) => new(Path.Combine(AppContext.BaseDirectory, "data", file));
 Lexicon Words(Lang lang, string file) { using var reader = Open(file); return new Lexicon(WordList.Load(lang, reader)); }
 WordModel Model(Lang lang, string file) { using var reader = Open(file); return WordModel.Load(lang, reader); }
-var detector = new Detector(map, Words(Lang.En, "en_50k.txt"), Words(Lang.He, "he_50k.txt"), new LearnedWords(), 0,
+var learned = new LearnedWords();
+var detector = new Detector(map, Words(Lang.En, "en_50k.txt"), Words(Lang.He, "he_50k.txt"), learned, 0,
     Model(Lang.En, "en_model.txt"), Model(Lang.He, "he_model.txt"));
 new Settings().ConfigureDetector(detector);
 
 bool show = args.Contains("--show");
-var texts = args.Where(a => a != "--show").Select(file => (Name: Path.GetFileNameWithoutExtension(file), Lines: Read(file))).ToList();
+foreach (var file in args.Where(a => a.StartsWith("--learn=")))
+    Console.WriteLine($"learned {MyWords.Learn(File.ReadAllText(file["--learn=".Length..]), map, detector, learned).Count} words");
+var texts = args.Where(a => !a.StartsWith("--")).Select(file => (Name: Path.GetFileNameWithoutExtension(file), Lines: Read(file))).ToList();
 var others = texts.SelectMany(t => t.Lines).ToLookup(line => TextLanguage.Guess(line));
 
-Console.WriteLine($"{"text",-16}{"words",9}{"wrong fixes",13}{"per 100k",10}{"missed",9}{"% missed",10}{"after switch",14}{"% missed",10}");
+Console.WriteLine($"{"text",-16}{"words",9}{"wrong fixes",13}{"per 100k",10}{"missed",9}{"% missed",10}{"after switch",14}{"% missed",10}{"alone",9}{"% missed",10}");
 foreach (var (name, lines) in texts)
 {
-    int words = 0, wrong = 0, missed = 0, switchWords = 0, switchMissed = 0;
+    int words = 0, wrong = 0, missed = 0, switchWords = 0, switchMissed = 0, alone = 0;
     for (int i = 0; i < lines.Count; i++)
     {
         var lang = TextLanguage.Guess(lines[i]);
@@ -26,6 +29,7 @@ foreach (var (name, lines) in texts)
         words += line.Length == 0 ? 0 : line.Split(' ').Length;
         wrong += Differences(line, Type([(line, lang)], lang), "changed");             // on the right layout: nothing may change
         missed += Differences(line, Type([(line, lang)], lang.Other()), "missed");     // on the wrong layout: everything must
+        foreach (var word in line.Split(' ')) alone += Type([(word, lang)], lang.Other()) == word ? 0 : 1; // a message of one word
         // The writer changes language in the middle of a line and forgets to switch the keyboard.
         var pool = others[lang.Other()].ToList();
         if (pool.Count == 0) continue;
@@ -33,7 +37,7 @@ foreach (var (name, lines) in texts)
         switchWords += after.Split(' ').Length;
         switchMissed += Differences(before + " " + after, Type([(before, lang.Other()), (after, lang)], lang.Other()), "after switch");
     }
-    Console.WriteLine($"{name,-16}{words,9}{wrong,13}{wrong * 100_000.0 / words,10:0.0}{missed,9}{missed * 100.0 / words,10:0.00}{switchMissed,14}{switchMissed * 100.0 / Math.Max(1, switchWords),10:0.00}");
+    Console.WriteLine($"{name,-16}{words,9}{wrong,13}{wrong * 100_000.0 / words,10:0.0}{missed,9}{missed * 100.0 / words,10:0.00}{switchMissed,14}{switchMissed * 100.0 / Math.Max(1, switchWords),10:0.00}{alone,9}{alone * 100.0 / words,10:0.00}");
 }
 
 int Differences(string expected, string screen, string what)
@@ -48,7 +52,7 @@ int Differences(string expected, string screen, string what)
 /// Presses the keys that spell the parts, starting on layout <paramref name="active"/>, and returns what is on screen.
 string Type((string Text, Lang Lang)[] parts, Lang active)
 {
-    var session = new TypingSession(map, detector, new LearnedWords());
+    var session = new TypingSession(map, detector, learned);
     var screen = new StringBuilder();
     long time = 0;
     foreach (var (text, lang) in parts)
