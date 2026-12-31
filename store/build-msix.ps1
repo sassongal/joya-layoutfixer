@@ -39,6 +39,6 @@ if ($TestSign) {
     -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
   & "$sdk\signtool.exe" sign /fd SHA256 /sha1 $certificate.Thumbprint $package | Select-Object -Last 1
   if ($LASTEXITCODE) { throw 'signtool failed' }
-  Export-Certificate $certificate -FilePath artifacts\test-certificate.cer | Out-Null
+  Export-Certificate -Cert $certificate -FilePath artifacts\test-certificate.cer | Out-Null
 }
 Get-Item $package | ForEach-Object { "$($_.FullName) $([math]::Round($_.Length / 1MB, 1)) MB" }

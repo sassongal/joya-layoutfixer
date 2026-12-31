@@ -28,7 +28,7 @@ jobs:
       - name: Build and sign with a test certificate
         run: |
           $version = ([xml](Get-Content src/LayoutFixer.App/LayoutFixer.App.csproj)).Project.PropertyGroup.Version
-          store/build-msix.ps1 -Version "$version".Trim() -TestSign
+          store/build-msix.ps1 -Version ("$version".Trim()) -TestSign
       - name: Install and start it as a user would
         run: |
           Set-WinUserLanguageList en-US, he-IL -Force
