@@ -2,7 +2,7 @@
 import AppKit
 import Carbon
 
-struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32, selected = "" }
+struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32; var selected = "" }
 
 let letters: [Character: CGKeyCode] = Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz,./;' \n\u{8}",
     [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 43, 47, 44, 41, 39, 49, 36, 51]))
