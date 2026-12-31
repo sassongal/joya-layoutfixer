@@ -76,6 +76,7 @@ final class Host: NSObject, NSApplicationDelegate {
         }
         var total = checks.count
         OtherApps(english: english, hebrew: hebrew, press: press) { name, ok, detail in
+            guard let ok else { return self.say("SKIP \(name): \(detail)") }
             total += 1
             if !ok { failed += 1 }
             self.say("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail)")")

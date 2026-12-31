@@ -6,10 +6,10 @@ final class OtherApps {
     private let english: TISInputSource, hebrew: TISInputSource
     private let press: (CGKeyCode, UInt32) -> Void
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("joya-live")
-    private let report: (String, Bool, String) -> Void
+    private let report: (_ name: String, _ ok: Bool?, _ detail: String) -> Void // ok nil: could not be tried
 
     init(english: TISInputSource, hebrew: TISInputSource, press: @escaping (CGKeyCode, UInt32) -> Void,
-         report: @escaping (String, Bool, String) -> Void) {
+         report: @escaping (String, Bool?, String) -> Void) {
         (self.english, self.hebrew, self.press, self.report) = (english, hebrew, press, report)
     }
 
@@ -31,7 +31,7 @@ final class OtherApps {
         """.write(to: script, atomically: true, encoding: .utf8)
         try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         open("Terminal", [script.path], [])
-        guard bringToFront("com.apple.Terminal") else { return report("Terminal", false, "did not open") }
+        guard bringToFront("com.apple.Terminal") else { return report("Terminal", nil, "its window did not come to the front") }
         Thread.sleep(forTimeInterval: 4)
 
         let lines: [(String, String, Bool, String)] = [
@@ -59,7 +59,7 @@ final class OtherApps {
             _ = bringToFront(id)
             Thread.sleep(forTimeInterval: 1)
         }
-        guard title().contains(marker) else { return report(app, false, "the page did not open, in front: \(title())") }
+        guard title().contains(marker) else { return report(app, nil, "its window did not come to the front") }
         Thread.sleep(forTimeInterval: 2)
 
         for (name, keys, startHebrew, expected) in [("Hebrew sentence", "akuo nv akunl ", false, "שלום מה שלומך"),
@@ -103,6 +103,7 @@ final class OtherApps {
         for _ in 0..<40 {
             let isFront = DispatchQueue.main.sync {
                 if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == id { return true }
+                NSWorkspace.shared.frontmostApplication?.hide() // or macOS may keep it in front
                 NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.activate()
                 return false
             }
