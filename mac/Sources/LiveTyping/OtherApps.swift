@@ -1,0 +1,115 @@
+// The same check inside real programs: Terminal, Safari and Chrome.
+import AppKit
+import Carbon
+
+final class OtherApps {
+    typealias Result = (name: String, ok: Bool, detail: String)
+    private let english: TISInputSource, hebrew: TISInputSource
+    private let press: (CGKeyCode, UInt32) -> Void
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("joya-live")
+    private var results: [Result] = []
+
+    init(english: TISInputSource, hebrew: TISInputSource, press: @escaping (CGKeyCode, UInt32) -> Void) {
+        (self.english, self.hebrew, self.press) = (english, hebrew, press)
+    }
+
+    func run() -> [Result] {
+        try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        terminal()
+        browser("Safari", [])
+        browser("Google Chrome", ["--no-first-run", "--no-default-browser-check", "--user-data-dir=\(folder.path)/chrome"])
+        return results
+    }
+
+    private func terminal() {
+        let output = folder.appendingPathComponent("typed.txt"), script = folder.appendingPathComponent("read.command")
+        // Reads four lines, then a hidden one, as a password prompt does.
+        try! """
+        #!/bin/bash
+        for i in 1 2 3 4; do read -r line; echo "$line" >> '\(output.path)'; done
+        read -rs -p 'password: ' line; echo "$line" >> '\(output.path)'
+        """.write(to: script, atomically: true, encoding: .utf8)
+        try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        open("Terminal", [script.path], [])
+        guard waitForFront("com.apple.Terminal") else { return results.append(("Terminal", false, "did not open")) }
+        Thread.sleep(forTimeInterval: 4)
+
+        let lines: [(String, String, Bool, String)] = [
+            ("Hebrew after a command", "git status akuo nv akunl ", false, "git status שלום מה שלומך"),
+            ("commands on the Hebrew layout", "git status ", true, "git status"),
+            ("plain commands", "npm run build cd src argv ", false, "npm run build cd src argv"),
+            ("nothing changes on Return", "akuo", false, "akuo"),
+            ("a hidden passphrase", "akuo nv akunl", false, "akuo nv akunl"),
+        ]
+        for (_, keys, startHebrew, _) in lines { type(keys + "\n", startHebrew) }
+        let typed = ((try? String(contentsOf: output, encoding: .utf8)) ?? "").components(separatedBy: "\n")
+        for (index, line) in lines.enumerated() { check("Terminal: \(line.0)", index < typed.count ? typed[index] : "(nothing)", line.3) }
+    }
+
+    private func browser(_ app: String, _ arguments: [String]) {
+        let page = folder.appendingPathComponent("page.html")
+        try! """
+        <!doctype html><meta charset=utf-8><title>joya|</title>
+        <textarea id=t autofocus></textarea><input id=p type=password autocomplete=off>
+        <script>for (const e of [t, p]) e.oninput = () => document.title = 'joya|' + e.value + '|'; t.focus()</script>
+        """.write(to: page, atomically: true, encoding: .utf8)
+        open(app, [page.path], arguments)
+        for _ in 0..<60 where !title().contains("joya|") { Thread.sleep(forTimeInterval: 0.5) }
+        guard title().contains("joya|") else { return results.append((app, false, "the page did not open, in front: \(title())")) }
+        Thread.sleep(forTimeInterval: 2)
+
+        for (name, keys, startHebrew, expected) in [("Hebrew sentence", "akuo nv akunl ", false, "שלום מה שלומך"),
+                                                    ("English sentence", "the meeting is tomorrow ", true, "the meeting is tomorrow"),
+                                                    ("correct English", "this was typed correctly ", false, "this was typed correctly")] {
+            type(keys, startHebrew)
+            check("\(app): \(name)", typed(), expected)
+            for _ in 0..<40 { press(51, 6) } // empty the field
+        }
+        press(48, 40) // Tab, to the password field
+        type("akuo nv akunl ", false)
+        check("\(app): a password field is left alone", typed(), "akuo nv akunl")
+    }
+
+    private func typed() -> String {
+        let parts = title().components(separatedBy: "|")
+        return parts.count > 1 ? parts[1] : title()
+    }
+
+    private func check(_ name: String, _ got: String, _ expected: String) {
+        let text = got.trimmingCharacters(in: .whitespaces)
+        results.append((name, text == expected, "got \(text.debugDescription), expected \(expected.debugDescription)"))
+    }
+
+    private func type(_ keys: String, _ startHebrew: Bool) {
+        DispatchQueue.main.sync { _ = TISSelectInputSource(startHebrew ? hebrew : english) }
+        Thread.sleep(forTimeInterval: 0.8)
+        for key in keys { press(letters[key]!, 40) }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    private func open(_ app: String, _ files: [String], _ arguments: [String]) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-a", app] + files + (arguments.isEmpty ? [] : ["--args"] + arguments)
+        try? process.run()
+        process.waitUntilExit()
+    }
+
+    private func waitForFront(_ id: String) -> Bool {
+        for _ in 0..<40 {
+            if DispatchQueue.main.sync(execute: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == id }) { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return false
+    }
+
+    /// The title of the window in front.
+    private func title() -> String {
+        guard let pid = DispatchQueue.main.sync(execute: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) else { return "" }
+        let app = AXUIElementCreateApplication(pid)
+        var window: CFTypeRef?, title: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &window) == .success, let window,
+              AXUIElementCopyAttributeValue(window as! AXUIElement, kAXTitleAttribute as CFString, &title) == .success else { return "" }
+        return title as? String ?? ""
+    }
+}

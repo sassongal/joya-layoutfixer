@@ -2,7 +2,7 @@
 import AppKit
 import Carbon
 
-struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32 }
+struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32, selected = "" }
 
 let letters: [Character: CGKeyCode] = Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz,./;' \n\u{8}",
     [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 43, 47, 44, 41, 39, 49, 36, 51]))
@@ -18,6 +18,7 @@ let checks = [
     Check(name: "Return fixes too", startHebrew: false, keys: "akuo\n", expected: "שלום\n", secure: false, gapMs: 40),
     Check(name: "Delete undoes", startHebrew: false, keys: "akuo \u{8}", expected: "akuo ", secure: false, gapMs: 60),
     Check(name: "two Shift taps convert", startHebrew: false, keys: "zzz⇧", expected: "זזז", secure: false, gapMs: 40),
+    Check(name: "two Shift taps convert selected text", startHebrew: true, keys: "⇧", expected: "hello world", secure: false, gapMs: 40, selected: "יקךךם 'םרךג"),
     Check(name: "a password field is left alone", startHebrew: false, keys: "akuo nv ", expected: "akuo nv ", secure: true, gapMs: 40),
 ]
 
@@ -57,12 +58,13 @@ final class Host: NSObject, NSApplicationDelegate {
             DispatchQueue.main.sync {
                 NSApp.activate(ignoringOtherApps: true)
                 TISSelectInputSource(check.startHebrew ? hebrew : english)
-                field.string = ""
+                field.string = check.selected
                 password.stringValue = ""
                 window.makeFirstResponder(check.secure ? password : field)
             }
             Thread.sleep(forTimeInterval: 0.8)
             click() // a click starts a new word, as it does for a person
+            if !check.selected.isEmpty { DispatchQueue.main.sync { field.selectAll(nil) } }
             for key in check.keys {
                 if key == doubleShift { for _ in 0..<2 { shift() } } else { press(letters[key]!, check.gapMs) }
             }
@@ -72,7 +74,13 @@ final class Host: NSObject, NSApplicationDelegate {
             if !ok { failed += 1 }
             say("\(ok ? "ok  " : "FAIL") \(check.name)\(ok ? "" : ": got \(shown.debugDescription), expected \(check.expected.debugDescription)")")
         }
-        say("\(checks.count - failed) of \(checks.count) passed")
+        var total = checks.count
+        for (name, ok, detail) in OtherApps(english: english, hebrew: hebrew, press: press).run() {
+            total += 1
+            if !ok { failed += 1 }
+            say("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail)")")
+        }
+        say("\(total - failed) of \(total) passed")
         try! report.write(toFile: CommandLine.arguments[1], atomically: true, encoding: .utf8)
         exit(failed == 0 ? 0 : 1)
     }
