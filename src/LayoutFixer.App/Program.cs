@@ -33,6 +33,7 @@ internal static class Program
             var store = new SettingsStore(Path.Combine(folder, "settings.json"));
             var settings = store.Load();
             settings.Upgrade();
+            UiText.Use(settings.Language);
             if (store.LastLoadCorrupt) Log.Warn("the settings file was corrupt: kept as settings.json.bad, defaults used");
 
             // File and registry work happens here, before any hook exists: a hook thread that is busy instead of

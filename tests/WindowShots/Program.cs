@@ -1,4 +1,5 @@
-// Draws every page of the settings window to PNG files, off screen, with a stand-in for the running app, and presses its controls.
+// Draws every page of the settings window to PNG files, off screen and in both languages, with a stand-in for the running app, and
+// presses its controls. Usage: WindowShots <folder for the pictures> <folder with logo.png>
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,7 +17,7 @@ internal static class Program
         public int Applied;
         public Settings Settings { get; } = new() { SettingsVersion = 3 };
         public Activity Activity { get; } = new();
-        public string? OffReason => PausedUntil is null ? null : $"בהפסקה עד {PausedUntil:HH:mm}";
+        public string? OffReason => PausedUntil is null ? null : UiText.T("בהפסקה עד ", "paused until ") + $"{PausedUntil:HH:mm}";
         public string AppName => "chrome.exe";
         public bool IsCareful => false;
         public IReadOnlyCollection<string> SeenApps => ["chrome.exe", "WindowsTerminal.exe", "WhatsApp.exe"];
@@ -27,7 +28,8 @@ internal static class Program
         public void Apply() => Applied++;
         public void SetStartup(bool enabled) => Settings.StartWithWindows = enabled;
         public WordTest Test(string word) => new("שלום", true, false, true, false);
-        public string Describe(string key) => key[3..] + "  \u2190  שלום";
+        public string Describe(string key) => key[3..] + UiText.T("  \u2190  ", "  \u2192  ") + "שלום";
+        public IReadOnlyList<string> Learn(string text) { Settings.Learned.AddMyWords(["he:גרבלונק", "en:quorblix"]); return ["גרבלונק", "quorblix"]; }
     }
 
     private static string Logos = "";
@@ -37,12 +39,19 @@ internal static class Program
     {
         string folder = args[0];
         Logos = args[1];
+        foreach (string language in new[] { "he", "en" }) Draw(folder, language);
+    }
+
+    private static void Draw(string folder, string language)
+    {
+        UiText.Use(language);
         var app = new FakeApp();
         app.Activity.AddFix("akuo nv akunl", "שלום מה שלומך");
         app.Activity.AddFix("אקך צק", "tell me");
         app.Settings.Learned.AddNeverFix(Lang.En, "akuo");
         var window = new MainWindow(app) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -4000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
         window.Show();
+        Press((ButtonBase)window.FindName("LearnClipboard"));
         ((TextBox)window.FindName("TestBox")).Text = "akuo";
         var pages = ((Panel)window.FindName("Nav")).Children.OfType<RadioButton>().ToList();
         for (int i = 0; i < pages.Count; i++)
@@ -52,9 +61,9 @@ internal static class Program
             var content = (FrameworkElement)window.Content;
             var bitmap = new RenderTargetBitmap((int)content.ActualWidth * 2, (int)content.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
             bitmap.Render(content);
-            var mirrored = new TransformedBitmap(bitmap, new ScaleTransform(-1, 1)); // the window mirrors right-to-left content itself
+            var mirrored = new TransformedBitmap(bitmap, new ScaleTransform(UiText.IsHebrew ? -1 : 1, 1)); // the window mirrors right-to-left content itself
             var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(mirrored) } };
-            using var file = File.Create(Path.Combine(folder, $"window-{i}.png"));
+            using var file = File.Create(Path.Combine(folder, $"window-{language}-{i}.png"));
             png.Save(file);
         }
 
@@ -71,11 +80,15 @@ internal static class Program
         row.Children.OfType<ComboBox>().First().SelectedIndex = 2;
         Check("app mode", app.Settings.ExcludedProcesses.Contains("WindowsTerminal.exe") && !app.Settings.CarefulProcesses.Contains("WindowsTerminal.exe"));
         pages[2].IsChecked = true;
+        Check("learning from a text", app.Settings.Learned.MyWords.Count == 2);
+        Press(((Panel)window.FindName("WordList")).Children.OfType<DockPanel>().First().Children.OfType<Button>().First());
+        Check("forgetting the words of a text", app.Settings.Learned.MyWords.Count == 0);
         Press(((Panel)window.FindName("WordList")).Children.OfType<DockPanel>().First().Children.OfType<Button>().First());
         Check("removing a word", app.Settings.Learned.NeverFix.Count == 0);
-        window.Close();
+        ((ComboBox)window.FindName("LanguageBox")).SelectedIndex = 2;
+        Check("changing the language", app.Settings.Language == "en" && window.Reopen);
 
         static void Press(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        static void Check(string what, bool ok) => Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {what}");
+        static void Check(string what, bool ok) => Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  window, {what}");
     }
 }

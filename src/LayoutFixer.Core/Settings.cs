@@ -56,6 +56,9 @@ public sealed class Settings
 
     public LearnedWords Learned { get; set; } = new();
 
+    /// Of the app's own text: "he", "en", or "" for the language of the computer.
+    public string Language { get; set; } = "";
+
     /// Copies the fields the user owns (everything except Learned, AutoFixEnabled, MidWordFix and StartWithWindows,
     /// which the app changes from its menu and from typing) from <paramref name="edited"/>.
     public void CopyUserFieldsFrom(Settings edited)

@@ -49,9 +49,11 @@ internal sealed class WindowHost(Engine engine, Settings settings) : IAppControl
     {
         var lang = learnedKey.StartsWith("en:") ? Lang.En : Lang.He;
         string word = learnedKey[3..];
-        try { return $"{word}  \u2190  {engine.Map.Render(engine.Map.ToKeys(word, lang), lang.Other())}"; }
+        try { return $"{word}  {UiText.T("\u2190", "\u2192")}  {engine.Map.Render(engine.Map.ToKeys(word, lang), lang.Other())}"; }
         catch (ArgumentException) { return word; }
     }
+
+    public IReadOnlyList<string> Learn(string text) => MyWords.Learn(text, engine.Map, engine.Detector, settings.Learned);
 
     /// UI thread.
     public void Show()
@@ -65,8 +67,11 @@ internal sealed class WindowHost(Engine engine, Settings settings) : IAppControl
         {
             try
             {
-                _open = new MainWindow(this);
-                _open.ShowDialog();
+                do
+                {
+                    _open = new MainWindow(this);
+                    _open.ShowDialog();
+                } while (_open.Reopen);
             }
             catch (Exception ex) { Log.Error(ex, "window"); }
             finally { _open = null; }

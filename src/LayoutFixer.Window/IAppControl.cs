@@ -24,4 +24,7 @@ public interface IAppControl
     void SetStartup(bool enabled);
     WordTest Test(string word);
     string Describe(string learnedKey);
+
+    /// Learns the words of a text the user picked; returns the new ones.
+    IReadOnlyList<string> Learn(string text);
 }

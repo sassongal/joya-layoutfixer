@@ -1,8 +1,9 @@
 <Window x:Class="LayoutFixer.Window.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:l="clr-namespace:LayoutFixer.Window"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Joya-layoutfixer" Width="900" Height="640" MinWidth="760" MinHeight="520"
-        WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" FontFamily="Segoe UI" FontSize="15"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="15"
         Background="#F5F6FA" Foreground="#0E1726" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <Style TargetType="TextBlock" x:Key="Title"><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,18"/></Style>
@@ -43,64 +44,75 @@
           <Image x:Name="LogoImage" Width="52" Height="52" HorizontalAlignment="Left" FlowDirection="LeftToRight"/>
           <TextBlock Text="Joya-layoutfixer" Foreground="White" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,0"/>
         </StackPanel>
-        <Button DockPanel.Dock="Bottom" Background="Transparent" Foreground="#C9D0E6" FontSize="13" HorizontalAlignment="Left" Padding="12,6" x:Name="SiteButton" Content="לעדכונים ולקוד ב-GitHub" Click="OpenSite"/>
+        <Button DockPanel.Dock="Bottom" Background="Transparent" Foreground="#C9D0E6" FontSize="13" HorizontalAlignment="Left" Padding="12,6" x:Name="SiteButton" Content="{l:T 'לעדכונים ולקוד ב-GitHub', 'Updates and code on GitHub'}" Click="OpenSite"/>
         <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Foreground="#9AA5C4" FontSize="13" Margin="14,0"/>
         <StackPanel x:Name="Nav">
-          <RadioButton Style="{StaticResource Nav}" Content="מצב" Tag="0" IsChecked="True" Checked="Navigate"/>
-          <RadioButton Style="{StaticResource Nav}" Content="אפליקציות" Tag="1" Checked="Navigate"/>
-          <RadioButton Style="{StaticResource Nav}" Content="מילים" Tag="2" Checked="Navigate"/>
-          <RadioButton Style="{StaticResource Nav}" Content="הגדרות" Tag="3" Checked="Navigate"/>
+          <RadioButton Style="{StaticResource Nav}" Content="{l:T 'מצב', 'Status'}" Tag="0" IsChecked="True" Checked="Navigate"/>
+          <RadioButton Style="{StaticResource Nav}" Content="{l:T 'אפליקציות', 'Apps'}" Tag="1" Checked="Navigate"/>
+          <RadioButton Style="{StaticResource Nav}" Content="{l:T 'מילים', 'Words'}" Tag="2" Checked="Navigate"/>
+          <RadioButton Style="{StaticResource Nav}" Content="{l:T 'הגדרות', 'Settings'}" Tag="3" Checked="Navigate"/>
         </StackPanel>
       </DockPanel>
     </Border>
     <Grid Grid.Column="1" x:Name="Pages">
       <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32,26"><StackPanel>
-        <TextBlock Style="{StaticResource Title}" Text="מצב"/>
+        <TextBlock Style="{StaticResource Title}" Text="{l:T 'מצב', 'Status'}"/>
         <Border Style="{StaticResource Card}"><DockPanel>
           <Button x:Name="PauseButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="TogglePause"/>
-          <CheckBox x:Name="AutoFix" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,20,0" Content="תיקון אוטומטי" Click="SettingChanged"/>
+          <CheckBox x:Name="AutoFix" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,20,0" Content="{l:T 'תיקון אוטומטי', 'Fix automatically'}" Click="SettingChanged"/>
           <StackPanel><StackPanel Orientation="Horizontal"><Ellipse x:Name="Dot" Width="12" Height="12" Margin="0,2,8,0"/><TextBlock x:Name="StatusText" FontSize="20" FontWeight="SemiBold"/></StackPanel>
           <TextBlock x:Name="StatusNote" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel>
         </DockPanel></Border>
         <Border Style="{StaticResource Card}"><StackPanel>
-          <TextBlock Style="{StaticResource Head}" Text="בדיקת מילה"/>
-          <TextBlock Style="{StaticResource Note}" Text="מילה התפספסה? כתבו אותה כאן כמו שיצאה על המסך." Margin="0,0,0,8"/>
-          <TextBox x:Name="TestBox" TextChanged="TestWord" AutomationProperties.Name="בדיקת מילה"/>
+          <TextBlock Style="{StaticResource Head}" Text="{l:T 'בדיקת מילה', 'Check a word'}"/>
+          <TextBlock Style="{StaticResource Note}" Text="{l:T 'מילה התפספסה? כתבו אותה כאן כמו שיצאה על המסך.', 'Was a word missed? Type it here the way it appeared on screen.'}" Margin="0,0,0,8"/>
+          <TextBox x:Name="TestBox" TextChanged="TestWord" AutomationProperties.Name="{l:T 'בדיקת מילה', 'Check a word'}"/>
           <TextBlock x:Name="TestResult" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="16"/>
         </StackPanel></Border>
         <Border Style="{StaticResource Card}"><StackPanel>
           <TextBlock x:Name="Counts" Style="{StaticResource Head}"/>
           <ItemsControl x:Name="RecentList"/>
-          <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="הרשימה נשמרת בזיכרון בלבד ונמחקת ביציאה. מילים מטרמינלים ומעורכי קוד לא מוצגות."/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="{l:T 'הרשימה נשמרת בזיכרון בלבד ונמחקת ביציאה. מילים מטרמינלים ומעורכי קוד לא מוצגות.', 'This list is kept in memory only and disappears when you quit. Words from terminals and code editors are not shown.'}"/>
         </StackPanel></Border>
       </StackPanel></ScrollViewer>
       <DockPanel Margin="32,26" Visibility="Collapsed">
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="אפליקציות"/>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,14" Text="במצב זהיר התיקון קורה רק אחרי רווח, אף פעם לא ב-Enter או ב-Tab, ורק כשיש ודאות גבוהה. מתאים לטרמינלים ולעורכי קוד."/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="{l:T 'אפליקציות', 'Apps'}"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,14" Text="{l:T 'במצב זהיר התיקון קורה רק אחרי רווח, אף פעם לא ב-Enter או ב-Tab, ורק כשיש ודאות גבוהה. מתאים לטרמינלים ולעורכי קוד.', 'Careful mode fixes only after a space, never on Enter or Tab, and only when it is very sure. Made for terminals and code editors.'}"/>
         <Border Style="{StaticResource Card}" Padding="8" Margin="0"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="AppList" Margin="10,4"/></ScrollViewer></Border>
       </DockPanel>
       <DockPanel Margin="32,26" Visibility="Collapsed">
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="מילים"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="{l:T 'מילים', 'Words'}"/>
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}"><StackPanel>
-          <TextBlock Style="{StaticResource Head}" Text="הוספת מילה"/>
-          <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="כתבו את המילה כמו שהיא יוצאת בפריסה הלא נכונה, למשל akuo."/>
-          <DockPanel><Button DockPanel.Dock="Right" Content="לעולם לא לתקן" Tag="never" Click="AddWord" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="תמיד לתקן" Tag="always" Click="AddWord" Margin="8,0,0,0"/><TextBox x:Name="NewWord" AutomationProperties.Name="מילה חדשה"/></DockPanel>
+          <TextBlock Style="{StaticResource Head}" Text="{l:T 'הוספת מילה', 'Add a word'}"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="{l:T 'כתבו את המילה כמו שהיא יוצאת בפריסה הלא נכונה, למשל akuo.', 'Type the word the way it comes out on the wrong layout, for example akuo.'}"/>
+          <DockPanel><Button DockPanel.Dock="Right" Content="{l:T 'לעולם לא לתקן', 'Never fix'}" Tag="never" Click="AddWord" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="{l:T 'תמיד לתקן', 'Always fix'}" Tag="always" Click="AddWord" Margin="8,0,0,0"/><TextBox x:Name="NewWord" AutomationProperties.Name="{l:T 'מילה חדשה', 'New word'}"/></DockPanel>
+        </StackPanel></Border>
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}"><StackPanel>
+          <TextBlock Style="{StaticResource Head}" Text="{l:T 'לימוד מטקסט', 'Learn from a text'}"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="{l:T 'בחרו קובץ טקסט שכתבתם, למשל ייצוא של שיחת וואטסאפ. שמות ומונחים שחוזרים בו יתוקנו מעכשיו לבד. הטקסט עצמו לא נשמר.', 'Pick a text you wrote, such as an exported WhatsApp chat. Names and terms that repeat in it are fixed from now on. The text itself is not kept.'}"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Left" x:Name="LearnFile" Content="{l:T 'בחירת קובץ', 'Choose a file'}" Click="LearnFromFile"/>
+            <Button DockPanel.Dock="Left" x:Name="LearnClipboard" Content="{l:T 'מה שהעתקתי', 'What I copied'}" Click="LearnFromClipboard" Margin="8,0,0,0"/>
+            <TextBlock x:Name="LearnResult" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+          </DockPanel>
         </StackPanel></Border>
         <Border Style="{StaticResource Card}" Padding="8" Margin="0"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="WordList" Margin="10,4"/></ScrollViewer></Border>
       </DockPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32,26" Visibility="Collapsed"><StackPanel>
-        <TextBlock Style="{StaticResource Title}" Text="הגדרות"/>
+        <TextBlock Style="{StaticResource Title}" Text="{l:T 'הגדרות', 'Settings'}"/>
         <Border Style="{StaticResource Card}"><StackPanel>
-          <TextBlock Style="{StaticResource Head}" Text="רגישות"/>
-          <ComboBox x:Name="Sensitivity" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="SettingChanged" AutomationProperties.Name="רגישות"><ComboBoxItem Content="זהירה: פחות תיקונים שגויים"/><ComboBoxItem Content="מאוזנת (מומלץ)"/><ComboBoxItem Content="נמרצת: פחות פספוסים"/></ComboBox>
-          <TextBlock Style="{StaticResource Head}" Text="המרה ידנית של המילה האחרונה או של טקסט מסומן" Margin="0,18,0,8"/>
-          <ComboBox x:Name="HotkeyBox" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="SettingChanged" AutomationProperties.Name="קיצור מקלדת"><ComboBoxItem Content="Shift פעמיים"/><ComboBoxItem Content="מקש Pause"/></ComboBox>
+          <TextBlock Style="{StaticResource Head}" Text="{l:T 'רגישות', 'Sensitivity'}"/>
+          <ComboBox x:Name="Sensitivity" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="SettingChanged" AutomationProperties.Name="{l:T 'רגישות', 'Sensitivity'}"><ComboBoxItem Content="{l:T 'זהירה: פחות תיקונים שגויים', 'Careful: fewer wrong fixes'}"/><ComboBoxItem Content="{l:T 'מאוזנת (מומלץ)', 'Balanced (recommended)'}"/><ComboBoxItem Content="{l:T 'נמרצת: פחות פספוסים', 'Eager: fewer missed words'}"/></ComboBox>
+          <TextBlock Style="{StaticResource Head}" Text="{l:T 'המרה ידנית של המילה האחרונה או של טקסט מסומן', 'Convert the last word or selected text by hand'}" Margin="0,18,0,8"/>
+          <ComboBox x:Name="HotkeyBox" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="SettingChanged" AutomationProperties.Name="{l:T 'קיצור מקלדת', 'Shortcut'}"><ComboBoxItem Content="{l:T 'Shift פעמיים', 'Shift twice'}"/><ComboBoxItem Content="{l:T 'מקש Pause', 'Pause key'}"/></ComboBox>
+          <TextBlock Style="{StaticResource Head}" Text="שפה · Language" Margin="0,18,0,8"/>
+          <ComboBox x:Name="LanguageBox" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="LanguageChanged" AutomationProperties.Name="Language"><ComboBoxItem Content="{l:T 'לפי Windows', 'Same as Windows'}"/><ComboBoxItem Content="עברית"/><ComboBoxItem Content="English"/></ComboBox>
         </StackPanel></Border>
         <Border Style="{StaticResource Card}"><StackPanel>
-          <CheckBox x:Name="StartupBox" Style="{StaticResource Switch}" Content="הפעלה עם Windows" Click="StartupChanged"/>
-          <CheckBox x:Name="MidWord" Style="{StaticResource Switch}" Content="תיקון באמצע מילה (ניסיוני)" Click="SettingChanged"/>
+          <CheckBox x:Name="StartupBox" Style="{StaticResource Switch}" Content="{l:T 'הפעלה עם Windows', 'Start with Windows'}" Click="StartupChanged"/>
+          <CheckBox x:Name="MidWord" Style="{StaticResource Switch}" Content="{l:T 'תיקון באמצע מילה (ניסיוני)', 'Fix in the middle of a word (experimental)'}" Click="SettingChanged"/>
         </StackPanel></Border>
-        <TextBlock Style="{StaticResource Note}" Text="הכול קורה במחשב הזה. שום מילה לא נשלחת לשום מקום."/>
+        <TextBlock Style="{StaticResource Note}" Text="{l:T 'הכול קורה במחשב הזה. שום מילה לא נשלחת לשום מקום.', 'Everything happens on this computer. No word is ever sent anywhere.'}"/>
       </StackPanel></ScrollViewer>
     </Grid>
   </Grid>

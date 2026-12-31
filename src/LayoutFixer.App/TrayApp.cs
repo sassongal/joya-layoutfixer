@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using LayoutFixer.App.Native;
 using LayoutFixer.Core;
+using static LayoutFixer.Core.UiText;
 
 namespace LayoutFixer.App;
 
@@ -29,13 +30,13 @@ internal sealed class TrayApp : ApplicationContext
         _store = store;
         _startWithWindows = settings.StartWithWindows;
 
-        var autoFix = new ToolStripMenuItem("תיקון אוטומטי") { Checked = settings.AutoFixEnabled, CheckOnClick = true };
+        var autoFix = new ToolStripMenuItem() { Checked = settings.AutoFixEnabled, CheckOnClick = true };
         autoFix.CheckedChanged += (_, _) => { settings.AutoFixEnabled = autoFix.Checked; Save(); UpdateIcon(); };
 
-        var midWord = new ToolStripMenuItem("תיקון באמצע מילה (ניסיוני)") { Checked = settings.MidWordFix, CheckOnClick = true };
+        var midWord = new ToolStripMenuItem() { Checked = settings.MidWordFix, CheckOnClick = true };
         midWord.CheckedChanged += (_, _) => { settings.MidWordFix = midWord.Checked; Save(); };
 
-        var startup = new ToolStripMenuItem("הפעלה עם Windows") { Checked = settings.StartWithWindows, CheckOnClick = true };
+        var startup = new ToolStripMenuItem() { Checked = settings.StartWithWindows, CheckOnClick = true };
         startup.CheckedChanged += (_, _) =>
         {
             settings.StartWithWindows = startup.Checked;
@@ -44,25 +45,39 @@ internal sealed class TrayApp : ApplicationContext
             Task.Run(ApplyStartup);
         };
 
-        var open = new ToolStripMenuItem("פתיחת Joya-layoutfixer", null, (_, _) => _window.Show()) { Font = new Font(SystemFonts.MenuFont!, FontStyle.Bold) };
-        var pause = new ToolStripMenuItem("הפסקה לשעה", null, (_, _) =>
+        var open = new ToolStripMenuItem("", null, (_, _) => _window.Show()) { Font = new Font(SystemFonts.MenuFont!, FontStyle.Bold) };
+        var pause = new ToolStripMenuItem("", null, (_, _) =>
         {
             engine.PausedUntil = engine.PausedUntil is null ? DateTime.Now.AddHours(1) : null;
             UpdateIcon();
         });
 
-        var openSettings = new ToolStripMenuItem("פתיחת קובץ ההגדרות (החלה אחרי הפעלה מחדש)", null,
+        var openSettings = new ToolStripMenuItem("", null,
             (_, _) => Task.Run(() => { try { Process.Start(new ProcessStartInfo(store.Path) { UseShellExecute = true }); } catch (Exception ex) { Log.Error(ex, "open settings"); } }));
-        var exit = new ToolStripMenuItem("יציאה", null, (_, _) => ExitThread());
+        var exit = new ToolStripMenuItem("", null, (_, _) => ExitThread());
 
-        var menu = new ContextMenuStrip { RightToLeft = RightToLeft.Yes };
+        var menu = new ContextMenuStrip();
         menu.Items.AddRange(new ToolStripItem[]
         {
             open, new ToolStripSeparator(), autoFix, pause, midWord, startup, new ToolStripSeparator(), openSettings, new ToolStripSeparator(), exit,
         });
 
+        void SetText()
+        {
+            menu.RightToLeft = IsHebrew ? RightToLeft.Yes : RightToLeft.No;
+            autoFix.Text = T("תיקון אוטומטי", "Fix automatically");
+            midWord.Text = T("תיקון באמצע מילה (ניסיוני)", "Fix in the middle of a word (experimental)");
+            startup.Text = T("הפעלה עם Windows", "Start with Windows");
+            open.Text = T("פתיחת Joya-layoutfixer", "Open Joya-layoutfixer");
+            pause.Text = T("הפסקה לשעה", "Pause for an hour");
+            openSettings.Text = T("פתיחת קובץ ההגדרות (החלה אחרי הפעלה מחדש)", "Open the settings file (applies after a restart)");
+            exit.Text = T("יציאה", "Quit");
+        }
+        SetText();
+
         menu.Opening += (_, _) => // the window changes these too
         {
+            SetText();
             autoFix.Checked = settings.AutoFixEnabled;
             midWord.Checked = settings.MidWordFix;
             startup.Checked = settings.StartWithWindows;
@@ -85,7 +100,8 @@ internal sealed class TrayApp : ApplicationContext
         Application.Idle -= OnFirstIdle;
         if (_store.LastLoadCorrupt)
             _icon.ShowBalloonTip(10_000, Program.AppName,
-                "קובץ ההגדרות היה פגום. נשמר עותק בשם settings.json.bad ונטענו הגדרות ברירת המחדל.", ToolTipIcon.Warning);
+                T("קובץ ההגדרות היה פגום. נשמר עותק בשם settings.json.bad ונטענו הגדרות ברירת המחדל.",
+                    "The settings file was damaged. A copy was kept as settings.json.bad and the defaults were loaded."), ToolTipIcon.Warning);
         try
         {
             _engine.Start();
@@ -139,7 +155,8 @@ internal sealed class TrayApp : ApplicationContext
     /// The tooltip says why nothing is being fixed, so a pause never looks like a bug.
     private void UpdateStatus()
     {
-        string status = !_settings.AutoFixEnabled ? "כבוי" : _engine.OffReason is { } reason ? $"מושהה: {reason}" : _engine.IsCareful ? "פעיל, מצב זהיר" : "פעיל";
+        string status = !_settings.AutoFixEnabled ? T("כבוי", "off") : _engine.OffReason is { } reason ? T("מושהה: ", "waiting: ") + reason
+            : _engine.IsCareful ? T("פעיל, מצב זהיר", "on, careful mode") : T("פעיל", "on");
         string text = $"{Program.AppName} · {status}";
         if (text.Length > 127) text = text[..127];
         if (_icon.Text != text) _icon.Text = text;

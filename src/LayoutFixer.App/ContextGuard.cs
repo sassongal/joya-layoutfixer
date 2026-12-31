@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Accessibility;
 using LayoutFixer.App.Native;
+using LayoutFixer.Core;
 
 namespace LayoutFixer.App;
 
@@ -109,11 +110,11 @@ internal sealed class ContextGuard : IDisposable
 
     /// Why auto-fix is off right now, for the tray tooltip; null while it works.
     public string? OffReason =>
-        IsElevated ? "חלון שרץ כמנהל"
-        : _fullScreenGame ? "משחק במסך מלא"
-        : IsExcluded ? $"{_process.Name} ברשימת ההחרגות"
-        : IsPassword ? "שדה סיסמה"
-        : IsConfirmedNotPassword ? null : "לא ברור אם זה שדה סיסמה";
+        IsElevated ? UiText.T("חלון שרץ כמנהל", "a window running as administrator")
+        : _fullScreenGame ? UiText.T("משחק במסך מלא", "a full-screen game")
+        : IsExcluded ? UiText.T($"{_process.Name} ברשימת ההחרגות", $"{_process.Name} is switched off")
+        : IsPassword ? UiText.T("שדה סיסמה", "a password field")
+        : IsConfirmedNotPassword ? null : UiText.T("לא ברור אם זה שדה סיסמה", "this may be a password field");
 
     /// Process names, with or without ".exe" or a folder. Safe to call from any thread.
     public void SetExcluded(IEnumerable<string>? names) => _excluded = Normalize(names);

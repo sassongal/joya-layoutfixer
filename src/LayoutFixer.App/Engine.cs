@@ -139,7 +139,7 @@ internal sealed class Engine : IDisposable
     /// Low-level hooks get no input while an elevated window is in front, so the watchdog must not count that as a dead hook.
     public bool ForegroundElevated => _guard.IsElevated;
 
-    public string? OffReason => PausedUntil is { } until ? $"בהפסקה עד {until:HH:mm}" : _guard.OffReason;
+    public string? OffReason => PausedUntil is { } until ? UiText.T("בהפסקה עד ", "paused until ") + until.ToString("HH:mm") : _guard.OffReason;
 
     public bool IsCareful => _guard.IsCareful;
     public string AppName => _guard.AppName;
