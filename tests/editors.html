@@ -6,7 +6,7 @@
 <div id=e></div>
 <script type=module>
 const cdn = 'https://cdn.jsdelivr.net/npm/', box = document.getElementById('e');
-const show = text => document.title = 'MARKER|' + text.replace(/\u00a0/g, ' ').replace(/[\n\u200b\ufeff]/g, '');
+const show = text => document.title = 'MARKER|' + text.replace(/\u00a0/g, ' ').replace(/[\n\u200b\ufeff]/g, '') + '|'; // the bar ends it: browsers add their name
 const editors = {
   plain() {
     box.contentEditable = true;

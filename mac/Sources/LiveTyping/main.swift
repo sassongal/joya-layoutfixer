@@ -34,9 +34,11 @@ func layout(_ id: String) -> TISInputSource? {
 
 final class Host: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     var completes = false
+    private var lengthBefore = 0
 
     func textDidChange(_ notification: Notification) {
-        guard completes, field.string == "akuo" else { return }
+        defer { lengthBefore = field.string.utf16.count }
+        guard completes, field.string == "akuo", lengthBefore < 4 else { return } // nothing completes while deleting
         field.textStorage!.append(NSAttributedString(string: "zz"))
         field.setSelectedRange(NSRange(location: 4, length: 2))
     }

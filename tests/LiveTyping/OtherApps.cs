@@ -113,7 +113,7 @@ internal static class OtherApps
             else if (which == "word") got.Add(((string)document!.Content.Text).Trim('\r'));
             else if (which == "excel") { tap(0x0D, false); await Task.Delay(300); got.Add((string?)document!.ActiveSheet.Range["A1"].Text ?? ""); document.ActiveSheet.Range["A1"].ClearContents(); document.ActiveSheet.Range["A1"].Select(); }
             else if (which == "whatsapp") { Clipboard.Clear(); Chord(0x41); await Task.Delay(100); Chord(0x43); await Task.Delay(300); got.Add(Clipboard.GetText()); }
-            else if (which != "cursor") { string title = Title(); int bar = title.IndexOf('|'); got.Add(bar < 0 ? title : title[(bar + 1)..].Split(" - Google Chrome")[0]); }
+            else if (which != "cursor") { string title = Title(); int bar = title.IndexOf('|'); got.Add(bar < 0 ? title : title[(bar + 1)..].Split(" - Google Chrome")[0].TrimEnd('|')); }
             else { Chord(0x53); await Task.Delay(900); got.Add(File.ReadAllText(output)); }
             await Task.Delay(300);
         }
