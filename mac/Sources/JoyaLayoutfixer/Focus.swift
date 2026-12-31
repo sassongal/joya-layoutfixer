@@ -1,4 +1,5 @@
 import ApplicationServices
+import CJoya
 
 /// Reads the focused text field through the accessibility API. Each call may ask another app, so it is only used when a fix or a
 /// manual conversion is about to happen, never on ordinary keys.
@@ -21,17 +22,38 @@ enum Focus {
 
 /// A terminal that does not show what is typed is asking for a password.
 enum TerminalText {
-    private static let tail = 400
+    private static let readLimit = 20_000
+    /// Terminals known to show their text to accessibility. When one of these gives no answer, something is wrong and we stay out.
+    private static var readable: Set<String> = ["com.apple.Terminal"]
 
-    /// True only when the terminal can be read and the word is not at its end. Terminals that cannot be read answer false.
-    static func hides(_ typed: String) -> Bool {
-        guard let word = typed.split(separator: " ").last, let element = Focus.element, let length = Focus.value(element, kAXNumberOfCharactersAttribute) as? Int,
-              length > 0 else { return false }
-        var range = CFRange(location: max(0, length - tail), length: min(tail, length))
-        guard let parameter = AXValueCreate(.cfRange, &range) else { return false }
-        var result: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, parameter, &result) == .success,
-              let text = result as? String else { return false }
-        return !text.contains(word)
+    /// The terminal may need a moment to draw the last letters, so a "no" is asked again before it counts.
+    static func hides(_ typed: String, in app: String) -> Bool {
+        guard let word = typed.split(separator: " ").last else { return false }
+        for attempt in 0..<3 {
+            if attempt > 0 { usleep(20_000) }
+            guard let shown = shows(word) else { return readable.contains(app) }
+            readable.insert(app)
+            if shown { return false }
+        }
+        return true
+    }
+
+    /// nil: this terminal does not say.
+    private static func shows(_ word: Substring) -> Bool? {
+        guard let element = Focus.element, let length = Focus.value(element, kAXNumberOfCharactersAttribute) as? Int, length > 0,
+              let text = read(element, from: max(0, length - readLimit), to: length) else { return nil }
+        let line = text.split(whereSeparator: \.isNewline).last { !$0.allSatisfy(\.isWhitespace) } ?? ""
+        if line.contains(word) { return true }
+        let units = Array(line.utf16)
+        if joya_password_prompt(units, Int32(units.count)) != 0 { return false }
+        return text.contains(word) // programs that draw their own input box do not type on the last line
+    }
+
+    private static func read(_ element: AXUIElement, from start: Int, to end: Int) -> String? {
+        var range = CFRange(location: start, length: end - start), result: CFTypeRef?
+        guard let parameter = AXValueCreate(.cfRange, &range),
+              AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, parameter, &result) == .success
+        else { return nil }
+        return result as? String
     }
 }

@@ -102,6 +102,9 @@ internal static unsafe class Exports
         return index < recent.Count ? Copy($"{recent[index].Before} → {recent[index].After}", text, capacity) : 0;
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "joya_password_prompt", CallConvs = [typeof(CallConvCdecl)])]
+    private static int IsPasswordPrompt(char* line, int length) => PasswordPrompt.Matches(new string(line, 0, length)) ? 1 : 0;
+
     [UnmanagedCallersOnly(EntryPoint = "joya_flush", CallConvs = [typeof(CallConvCdecl)])]
     private static void Flush() => Do(s => s.Flush());
 

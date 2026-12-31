@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using LayoutFixer.Core;
 
 namespace LayoutFixer.App.Native;
 
@@ -29,7 +30,7 @@ internal static class TerminalText
             if (text.GetSelection(out var caret) == 0 && Read(caret, expandToLine: true) is { } line)
             {
                 if (line.Contains(word, StringComparison.Ordinal)) return true;
-                if (LooksLikePasswordPrompt(line)) return false;
+                if (PasswordPrompt.Matches(line)) return false;
             }
             // Programs that draw their own input box leave the caret somewhere else, so look at the whole window.
             if (text.GetVisibleRanges(out var visible) != 0 || Read(visible, expandToLine: false) is not { } screen) return null;
@@ -40,14 +41,6 @@ internal static class TerminalText
             if (pattern is not null) Marshal.ReleaseComObject(pattern);
             Marshal.ReleaseComObject(element);
         }
-    }
-
-    internal static bool LooksLikePasswordPrompt(string line)
-    {
-        line = line.TrimEnd().TrimEnd('*', '•').TrimEnd();
-        return line.EndsWith(':') && (line.Contains("passw", StringComparison.OrdinalIgnoreCase)
-            || line.Contains("passphrase", StringComparison.OrdinalIgnoreCase) || line.Contains("passcode", StringComparison.OrdinalIgnoreCase)
-            || line.Contains("סיסמ", StringComparison.Ordinal));
     }
 
     private static string? Read(ITextRangeArray? ranges, bool expandToLine)

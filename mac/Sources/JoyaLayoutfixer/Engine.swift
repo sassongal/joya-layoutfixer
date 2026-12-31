@@ -102,7 +102,7 @@ final class Engine {
 
         switch action {
         case JOYA_EDIT_THEN_KEY:
-            if appMode == JOYA_APP_CAREFUL && TerminalText.hides(Self.text { joya_edit_before($0, $1) }) { joya_declined() } else { typeEdit(proxy, now) }
+            if appMode == JOYA_APP_CAREFUL && TerminalText.hides(Self.text { joya_edit_before($0, $1) }, in: appId) { joya_declined() } else { typeEdit(proxy, now) }
             return pass
         case JOYA_EDIT_INSTEAD_OF_KEY:
             typeEdit(proxy, now)

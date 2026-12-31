@@ -47,16 +47,19 @@ final class OtherApps {
     }
 
     private func browser(_ app: String, _ id: String, _ arguments: [String]) {
-        let page = folder.appendingPathComponent("page.html")
+        let marker = "\(id)|" // so that a page left open in another browser is not mistaken for this one
+        let page = folder.appendingPathComponent("\(id).html")
         try! """
-        <!doctype html><meta charset=utf-8><title>joya|</title>
+        <!doctype html><meta charset=utf-8><title>\(marker)</title>
         <textarea id=t autofocus></textarea><input id=p type=password autocomplete=off>
-        <script>for (const e of [t, p]) e.oninput = () => document.title = 'joya|' + e.value + '|'; t.focus()</script>
+        <script>for (const e of [t, p]) e.oninput = () => document.title = '\(marker)' + e.value + '|'; t.focus()</script>
         """.write(to: page, atomically: true, encoding: .utf8)
         open(app, [page.path], arguments)
-        _ = bringToFront(id)
-        for _ in 0..<60 where !title().contains("joya|") { Thread.sleep(forTimeInterval: 0.5) }
-        guard title().contains("joya|") else { return report(app, false, "the page did not open, in front: \(title())") }
+        for _ in 0..<60 where !title().contains(marker) {
+            _ = bringToFront(id)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        guard title().contains(marker) else { return report(app, false, "the page did not open, in front: \(title())") }
         Thread.sleep(forTimeInterval: 2)
 
         for (name, keys, startHebrew, expected) in [("Hebrew sentence", "akuo nv akunl ", false, "שלום מה שלומך"),
