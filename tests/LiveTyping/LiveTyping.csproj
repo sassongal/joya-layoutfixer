@@ -10,4 +10,7 @@
   <ItemGroup>
     <Content Include="../editors.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
 </Project>
