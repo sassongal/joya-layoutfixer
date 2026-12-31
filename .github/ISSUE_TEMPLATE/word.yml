@@ -1,0 +1,26 @@
+name: A missed or wrong word / מילה שהתפספסה או תוקנה בטעות
+description: The most useful report there is
+labels: [word]
+body:
+  - type: input
+    id: typed
+    attributes:
+      label: What appeared on screen / מה הופיע על המסך
+      placeholder: akuo
+    validations: { required: true }
+  - type: input
+    id: wanted
+    attributes:
+      label: What you meant / למה התכוונתם
+      placeholder: שלום
+    validations: { required: true }
+  - type: input
+    id: app
+    attributes:
+      label: Which app / באיזו תוכנה
+      placeholder: Chrome, WhatsApp, Word
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else / עוד משהו
+      description: Issues are public. Please leave out anything private. / הדיווחים גלויים לכולם, בלי פרטים אישיים בבקשה.

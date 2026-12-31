@@ -1,0 +1,52 @@
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions:
+  contents: write        # create the release
+  id-token: write        # sign the statement that these files were built here
+  attestations: write
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet test tests/LayoutFixer.Core.Tests -c Release
+      - name: Build one file that needs no .NET installed
+        run: >
+          dotnet publish src/LayoutFixer.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+          -p:Version=$($env:GITHUB_REF_NAME.TrimStart('v')) -o artifacts/selfcontained
+      - name: Installer and portable zip
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=$($env:GITHUB_REF_NAME.TrimStart('v'))" installer\joya-layoutfixer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item LICENSE artifacts\selfcontained\LICENSE.txt
+          Copy-Item data\ATTRIBUTION.md artifacts\selfcontained\ATTRIBUTION.txt
+          Compress-Archive artifacts\selfcontained\* artifacts\release\Joya-layoutfixer-portable.zip
+      - name: Install, run and uninstall it
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Joya-layoutfixer\Joya-layoutfixer.exe"
+          Start-Process artifacts\release\Joya-layoutfixer-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          Start-Process $app "--write-icon $env:RUNNER_TEMP\icon.png check" -Wait
+          if (-not (Test-Path $env:RUNNER_TEMP\icon.png)) { throw 'the installed app does not run' }
+          Start-Process (Split-Path $app | Join-Path -ChildPath unins000.exe) '/VERYSILENT' -Wait
+          Start-Sleep 3
+          if (Test-Path $app) { throw 'the uninstaller left the app behind' }
+      - name: Checksums
+        run: |
+          Get-ChildItem artifacts\release\Joya* | Get-FileHash | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content artifacts\release\SHA256SUMS.txt
+          Get-Content artifacts\release\SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v4
+        with: { subject-path: "artifacts/release/Joya*" }
+      - name: Publish
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $log = (Get-Content CHANGELOG.md -Raw -Encoding utf8) -replace "`r", ''
+          $notes = [regex]::Match($log, "(?ms)^## $([regex]::Escape($version))[^\n]*\n(.*?)(?=^## |\z)").Groups[1].Value.Trim()
+          "$notes`n`n**Install:** download ``Joya-layoutfixer-Setup.exe`` and run it. Windows may warn that the app is not signed; see the [README](https://github.com/$env:GITHUB_REPOSITORY#install)." | Set-Content notes.md -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem artifacts\release\*).FullName --title "Joya-layoutfixer $version" --notes-file notes.md

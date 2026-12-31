@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LayoutFixer.App/LayoutFixer.App.csproj" />
+    <Project Path="src/LayoutFixer.Core/LayoutFixer.Core.csproj" />
+    <Project Path="src/LayoutFixer.Window/LayoutFixer.Window.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LayoutFixer.Core.Tests/LayoutFixer.Core.Tests.csproj" />
+  </Folder>
+</Solution>

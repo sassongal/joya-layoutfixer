@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Joya-layoutfixer</AssemblyName>
+    <Product>Joya-layoutfixer</Product>
+    <Company>JoyaTech</Company>
+    <RootNamespace>LayoutFixer.App</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>2.1.0</Version>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LayoutFixer.Core\LayoutFixer.Core.csproj" />
+    <ProjectReference Include="..\LayoutFixer.Window\LayoutFixer.Window.csproj" />
+    <EmbeddedResource Include="..\..\data\he_50k.txt" LogicalName="he_50k.txt" />
+    <EmbeddedResource Include="..\..\data\en_50k.txt" LogicalName="en_50k.txt" />
+    <EmbeddedResource Include="..\..\data\he_model.txt" LogicalName="he_model.txt" />
+    <EmbeddedResource Include="..\..\data\en_model.txt" LogicalName="en_model.txt" />
+  </ItemGroup>
+</Project>

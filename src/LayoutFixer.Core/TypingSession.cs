@@ -1,0 +1,358 @@
+using System.Text;
+
+namespace LayoutFixer.Core;
+
+public readonly record struct KeyInput(int Vk, bool IsDown, bool Shift, bool Ctrl, bool Alt, bool Win, long TimeMs);
+
+/// AutoFixAllowed already folds in: the user setting, excluded apps, elevated windows and Caps Lock.
+/// Careful: a terminal or code editor. Only Space fixes (Enter would change a command as it runs, Tab completes names), the
+/// evidence must be stronger and nothing is fixed mid-word.
+/// LearningAllowed false: an undo still works but adds nothing to LearnedWords (the field may be a password field).
+public readonly record struct TypingContext(Lang CurrentLang, bool AutoFixAllowed, bool MidWordEnabled, bool LearningAllowed = true,
+    bool Careful = false);
+
+public enum KeyAction { Pass, Block }
+
+public enum LearnKind { NeverFix, ManualFix }
+
+/// What a command teaches LearnedWords. It is applied (<see cref="TypingSession.ApplyLearning"/>) only once the app
+/// has actually typed the command, so a dropped command (late, paused, focus moved) teaches nothing.
+public sealed record LearnAction(LearnKind Kind, Lang Lang, string Core);
+
+/// Delete Backspaces characters, type Text, switch to SwitchTo, then (if ReplayBlockedKey) send the key that was blocked.
+/// Equality covers what is typed; <see cref="Learn"/> is a side effect and is compared separately.
+public sealed record ReplaceCommand(int Backspaces, string Text, Lang SwitchTo, bool ReplayBlockedKey, LearnAction? Learn = null)
+{
+    /// What was on screen, for the activity list. Not part of equality.
+    public string? Before { get; init; }
+
+    public bool Equals(ReplaceCommand? other) => other is not null && Backspaces == other.Backspaces && Text == other.Text
+        && SwitchTo == other.SwitchTo && ReplayBlockedKey == other.ReplayBlockedKey;
+
+    public override int GetHashCode() => HashCode.Combine(Backspaces, Text, SwitchTo, ReplayBlockedKey);
+}
+
+public readonly record struct KeyResult(KeyAction Action, ReplaceCommand? Command, bool ManualRequested)
+{
+    public static readonly KeyResult PassThrough = new(KeyAction.Pass, null, false);
+    public static KeyResult Blocked(ReplaceCommand command) => new(KeyAction.Block, command, false);
+}
+
+/// Turns key events into decisions. Pure logic: the app executes the commands. Thread-safe (one lock, microseconds).
+public sealed class TypingSession
+{
+    public const int MaxRecentWords = 20;
+    public const long PasteGuardMs = 1200;
+    public const long ManualExtendMs = 1500;
+    /// Unsure words before a fixed one that are fixed with it ("גם אם אין לי").
+    public const int MaxBackCorrected = 4;
+    /// In the middle of a line that began on the right layout, an unsure word needs this much evidence to go along.
+    private const double MidLineEvidence = 1.5;
+
+    private sealed class WordRecord
+    {
+        public List<KeyStroke> Keys { get; } = new();
+        public Lang Lang { get; set; }
+        /// Layout the word was started on; differs from Lang after a mid-word fix.
+        public Lang OriginalLang { get; set; }
+        public string Separator { get; set; } = "";
+        public Verdict Verdict { get; set; } = Verdict.None;
+        public bool AutoFixed { get; set; }
+        public bool MidWordFixed { get; set; }
+        /// The user declined a fix for this word (undid it): no detection until the word ends.
+        public bool NoAutoFix { get; set; }
+    }
+
+    /// Separator is what the user typed after the word and is still on screen after Replacement (" " or "" mid-word).
+    private sealed record LastAuto(string Original, string Replacement, Lang OriginalLang, string TypedCore, string Separator);
+
+    private readonly object _lock = new();
+    private readonly LayoutMap _map;
+    private readonly Detector _detector;
+    private readonly LearnedWords _learned;
+    private readonly DoubleShiftDetector _doubleShift = new();
+    private readonly List<WordRecord> _recent = new();
+    private WordRecord _current = new();
+    private LastAuto? _lastAuto;
+    private long _pasteGuardUntil;
+    private long _lastManualAt;
+    private Lang? _lastManualTarget;
+
+    public TypingSession(LayoutMap map, Detector detector, LearnedWords learned)
+    {
+        _map = map;
+        _detector = detector;
+        _learned = learned;
+    }
+
+    /// Written from the UI thread, read under _lock on the hook thread; int/enum writes are atomic.
+    public ManualHotkey Hotkey { get; set; } = ManualHotkey.DoubleShift;
+
+    /// Written from the UI thread, read under _lock on the hook thread; int/enum writes are atomic.
+    public int DoubleShiftMaxGapMs
+    {
+        get => _doubleShift.MaxGapMs;
+        set => _doubleShift.MaxGapMs = value;
+    }
+
+    /// True when <see cref="BuildManualCommand"/> has a word (or an auto-fix to undo) next to the caret. Every way a
+    /// selection can come about (a click, navigation keys including Shift+arrows, Ctrl/Alt/Win combinations, a focus
+    /// change) resets the session, so while this is true there is no selection and the app can skip Ctrl+C.
+    public bool HasManualTarget
+    {
+        get
+        {
+            lock (_lock) return _lastAuto is not null || _current.Keys.Count > 0 || _recent.Count > 0;
+        }
+    }
+
+    /// Call once the app has typed <paramref name="command"/>: applies what it teaches (if anything) to LearnedWords.
+    /// Any thread; LearnedWords locks itself and raises Changed on this thread.
+    public void ApplyLearning(ReplaceCommand command)
+    {
+        switch (command.Learn)
+        {
+            case { Kind: LearnKind.NeverFix } never:
+                _learned.RecordUndo(never.Lang, never.Core);
+                break;
+            case { Kind: LearnKind.ManualFix } manual:
+                _learned.RecordManualFix(manual.Lang, manual.Core);
+                break;
+        }
+    }
+
+    /// Mouse click, focus change, password field: forget everything, including a half-finished double-Shift.
+    public void Reset()
+    {
+        lock (_lock)
+        {
+            ResetCore();
+            _doubleShift.Reset();
+        }
+    }
+
+    public KeyResult OnKey(KeyInput k, TypingContext ctx)
+    {
+        lock (_lock)
+        {
+            bool otherModifier = k.Ctrl || k.Alt || k.Win;
+            if (Hotkey == ManualHotkey.DoubleShift && _doubleShift.OnKey(k.Vk, k.IsDown, otherModifier, k.TimeMs))
+                return new KeyResult(KeyAction.Pass, null, true);
+            // A bare Alt/Win press (menu, Start, shortcuts) means the text context is about to change. Shift, Ctrl and Caps Lock alone do not.
+            if (k.IsDown && k.Vk is Vk.LMenu or Vk.RMenu or Vk.Menu or Vk.LWin or Vk.RWin) ResetCore();
+            if (!k.IsDown || Vk.IsModifier(k.Vk)) return KeyResult.PassThrough;
+            if (Hotkey == ManualHotkey.Pause && k.Vk == Vk.Pause) return new KeyResult(KeyAction.Block, null, true);
+
+            bool paste = (k.Ctrl && k.Vk == Vk.V) || (k.Shift && k.Vk == Vk.Insert);
+            if (paste) _pasteGuardUntil = k.TimeMs + PasteGuardMs;
+            if (otherModifier || paste)
+            {
+                ResetCore();
+                return KeyResult.PassThrough;
+            }
+
+            if (k.Vk == Vk.Back) return OnBackspace(ctx.LearningAllowed);
+            _lastAuto = null;
+
+            if (k.Vk is Vk.Space or Vk.Enter or Vk.Tab) return OnTerminator(k, ctx);
+
+            var stroke = new KeyStroke(k.Vk, k.Shift);
+            if (!_map.IsPrintable(stroke))
+            {
+                ResetCore();
+                return KeyResult.PassThrough;
+            }
+            return OnPrintable(stroke, k.TimeMs, ctx);
+        }
+    }
+
+    private KeyResult OnPrintable(KeyStroke stroke, long now, TypingContext ctx)
+    {
+        if (_current.Keys.Count > 0 && _current.Lang != ctx.CurrentLang) ResetCore();
+        if (_current.Keys.Count == 0) _current.Lang = _current.OriginalLang = ctx.CurrentLang;
+        _current.Keys.Add(stroke);
+
+        if (!ctx.MidWordEnabled || ctx.Careful || !ctx.AutoFixAllowed || _current.MidWordFixed || _current.NoAutoFix || now < _pasteGuardUntil)
+            return KeyResult.PassThrough;
+        var verdict = _detector.EvaluatePrefix(_current.Keys, _current.Lang);
+        if (!verdict.Fix) return KeyResult.PassThrough;
+
+        var originalLang = _current.Lang;
+        int onScreen = _map.Render(_current.Keys.Take(_current.Keys.Count - 1), originalLang).Length;
+        string original = _map.Render(_current.Keys, originalLang);
+        _current.OriginalLang = originalLang;
+        _current.Lang = verdict.Target;
+        _current.MidWordFixed = true;
+        _current.AutoFixed = true;
+        // Undo window: only the very next key (OnKey clears _lastAuto for every non-Backspace key).
+        _lastAuto = new LastAuto(original, verdict.Replacement, originalLang, TokenFilter.Core(original), "");
+        return KeyResult.Blocked(new ReplaceCommand(onScreen, verdict.Replacement, verdict.Target, false));
+    }
+
+    private KeyResult OnTerminator(KeyInput k, TypingContext ctx)
+    {
+        bool isSpace = k.Vk == Vk.Space;
+        if (_current.Keys.Count == 0)
+        {
+            if (isSpace && _recent.Count > 0) _recent[^1].Separator += " ";
+            else if (!isSpace) ResetCore();
+            return KeyResult.PassThrough;
+        }
+
+        var word = _current;
+        _current = new WordRecord();
+        ReplaceCommand? command = null;
+        // word.Lang != CurrentLang: the user switched layout by hand and took control.
+        if (!word.MidWordFixed && !word.NoAutoFix && ctx.AutoFixAllowed && (isSpace || !ctx.Careful) && k.TimeMs >= _pasteGuardUntil
+            && word.Lang == ctx.CurrentLang)
+        {
+            word.Verdict = _detector.Evaluate(word.Keys, word.Lang, ctx.Careful);
+            if (word.Verdict.Fix) command = BuildAutoFix(word, undoable: isSpace);
+        }
+        else if (word.MidWordFixed && isSpace && !word.NoAutoFix)
+        {
+            // Everything after the fix point was typed on the target layout, so the screen shows Render(keys, target) + " ".
+            string original = _map.Render(word.Keys, word.OriginalLang);
+            _lastAuto = new LastAuto(original, _map.Render(word.Keys, word.Lang), word.OriginalLang, TokenFilter.Core(original), " ");
+        }
+
+        if (isSpace)
+        {
+            word.Separator = " ";
+            _recent.Add(word);
+            if (_recent.Count > MaxRecentWords) _recent.RemoveAt(0);
+        }
+        else
+        {
+            _recent.Clear();
+            _lastManualTarget = null;
+        }
+        return command is null ? KeyResult.PassThrough : KeyResult.Blocked(command);
+    }
+
+    private ReplaceCommand BuildAutoFix(WordRecord word, bool undoable)
+    {
+        var verdict = word.Verdict;
+        string original = _map.Render(word.Keys, word.Lang);
+        string oldText = original;
+        string newText = verdict.Replacement;
+
+        int first = _recent.Count;
+        while (first > 0 && _recent.Count - first < MaxBackCorrected && _recent[first - 1] is { Verdict.Borderline: true, Separator: " " } candidate
+            && candidate.Verdict.Target == verdict.Target && candidate.Lang != verdict.Target) first--;
+        if (first > 0)
+        {
+            // Something before the run was typed on purpose on this layout, so only words that lean the other way follow.
+            int start = _recent.Count;
+            while (start > first && _recent[start - 1].Verdict.Evidence >= MidLineEvidence) start--;
+            first = start;
+        }
+        for (int i = _recent.Count - 1; i >= first; i--)
+        {
+            var previous = _recent[i];
+            oldText = _map.Render(previous.Keys, previous.Lang) + " " + oldText;
+            newText = previous.Verdict.Replacement + " " + newText;
+            previous.Lang = verdict.Target;
+            previous.AutoFixed = true;
+        }
+
+        // For a back-corrected pair only the second word is learned: the borderline first word never fires alone.
+        _lastAuto = undoable ? new LastAuto(oldText, newText, word.Lang, TokenFilter.Core(original), " ") : null;
+        word.Lang = verdict.Target;
+        word.AutoFixed = true;
+        return new ReplaceCommand(oldText.Length, newText, verdict.Target, ReplayBlockedKey: true) { Before = oldText };
+    }
+
+    /// Called by the app after the manual hotkey when there was no selected text to convert.
+    /// <paramref name="learn"/> false: convert or undo as usual, but add nothing to LearnedWords
+    /// (the app passes false unless the field is known not to be a password field).
+    public ReplaceCommand? BuildManualCommand(long nowMs, bool learn = true)
+    {
+        lock (_lock)
+        {
+            if (TakeUndo(learn) is { } undo) return undo;
+            bool extend = _lastManualTarget is not null && nowMs - _lastManualAt <= ManualExtendMs;
+            _lastManualAt = nowMs;
+            return extend ? ExtendManual(_lastManualTarget!.Value) : ManualLastWord(learn);
+        }
+    }
+
+    private ReplaceCommand? ManualLastWord(bool learn)
+    {
+        bool isCurrent = _current.Keys.Count > 0;
+        var word = isCurrent ? _current : _recent.Count > 0 ? _recent[^1] : null;
+        if (word is null) return null;
+
+        string separator = isCurrent ? "" : word.Separator;
+        string old = _map.Render(word.Keys, word.Lang);
+        var target = word.Lang.Other();
+        string converted = _map.Render(word.Keys, target);
+
+        string core = TokenFilter.Core(old);
+        LearnAction? teach = learn && !word.AutoFixed && core.Length >= 2 && !_detector.For(word.Lang).IsKnown(core)
+            ? new LearnAction(LearnKind.ManualFix, word.Lang, core)
+            : null;
+
+        word.Lang = target;
+        if (isCurrent) word.NoAutoFix = true; // the user chose this layout for the word: never flip it back
+        _lastManualTarget = target;
+        return new ReplaceCommand(old.Length + separator.Length, converted + separator, target, false, teach);
+    }
+
+    private ReplaceCommand? ExtendManual(Lang target)
+    {
+        var words = new List<WordRecord>(_recent);
+        if (_current.Keys.Count > 0) words.Add(_current);
+        var oldText = new StringBuilder();
+        var newText = new StringBuilder();
+        foreach (var word in words)
+        {
+            string separator = ReferenceEquals(word, _current) ? "" : word.Separator;
+            oldText.Append(_map.Render(word.Keys, word.Lang)).Append(separator);
+            newText.Append(_map.Render(word.Keys, target)).Append(separator);
+            word.Lang = target;
+        }
+        if (oldText.ToString() == newText.ToString()) return null;
+        return new ReplaceCommand(oldText.Length, newText.ToString(), target, false);
+    }
+
+    private KeyResult OnBackspace(bool learn)
+    {
+        if (TakeUndo(learn) is { } undo) return KeyResult.Blocked(undo);
+        if (_current.Keys.Count > 0)
+        {
+            _current.Keys.RemoveAt(_current.Keys.Count - 1);
+            if (_current.Keys.Count == 0) _current = new WordRecord();
+        }
+        else ResetCore();
+        return KeyResult.PassThrough;
+    }
+
+    /// Screen shows Replacement + Separator. Put back Original + Separator and (when learning) remember never to fix the
+    /// word, once the app applies the command's learning.
+    private ReplaceCommand? TakeUndo(bool learn)
+    {
+        if (_lastAuto is not { } last) return null;
+        var teach = learn ? new LearnAction(LearnKind.NeverFix, last.OriginalLang, last.TypedCore) : null;
+        if (last.Separator.Length == 0)
+        {
+            // Mid-word: the user keeps typing this word on the original layout, so keep it and stop detecting.
+            _current.Lang = last.OriginalLang;
+            _current.MidWordFixed = false;
+            _current.AutoFixed = false;
+            _current.NoAutoFix = true;
+            _lastAuto = null;
+        }
+        else ResetCore();
+        return new ReplaceCommand(last.Replacement.Length + last.Separator.Length, last.Original + last.Separator,
+            last.OriginalLang, false, teach);
+    }
+
+    private void ResetCore()
+    {
+        _current = new WordRecord();
+        _recent.Clear();
+        _lastAuto = null;
+        _lastManualTarget = null;
+    }
+}

@@ -1,0 +1,110 @@
+<Window x:Class="LayoutFixer.Window.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Joya-layoutfixer" Width="900" Height="640" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" FontFamily="Segoe UI" FontSize="15"
+        Background="#F5F6FA" Foreground="#141B34" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="TextBlock" x:Key="Title"><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,18"/></Style>
+    <Style TargetType="TextBlock" x:Key="Head"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+    <Style TargetType="TextBlock" x:Key="Note"><Setter Property="Foreground" Value="#59627A"/><Setter Property="FontSize" Value="13.5"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style TargetType="Border" x:Key="Card"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="12"/><Setter Property="BorderBrush" Value="#E1E5EE"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="20,16"/><Setter Property="Margin" Value="0,0,0,14"/></Style>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="16,8"/><Setter Property="Background" Value="#E9ECF4"/><Setter Property="Foreground" Value="#141B34"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value=".85"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#2F6BFF"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="RadioButton" x:Key="Nav">
+      <Setter Property="Foreground" Value="#C9D0E6"/><Setter Property="FontSize" Value="16"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="14,10" Margin="0,2" BorderThickness="2" BorderBrush="Transparent"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1F2947"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#2B3760"/><Setter Property="Foreground" Value="White"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#4BE3A0"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="CheckBox" x:Key="Switch">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,7"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <StackPanel Orientation="Horizontal" Background="Transparent">
+          <Border x:Name="t" Width="44" Height="24" CornerRadius="12" Background="#8D95A8" VerticalAlignment="Center" BorderThickness="2" BorderBrush="Transparent"><Ellipse x:Name="k" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="2,0"/></Border>
+          <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="t" Property="Background" Value="#14835A"/><Setter TargetName="k" Property="HorizontalAlignment" Value="Right"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="t" Property="BorderBrush" Value="#2F6BFF"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox"><Setter Property="Padding" Value="10,8"/><Setter Property="BorderBrush" Value="#B4BBCB"/><Setter Property="FontSize" Value="17"/></Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border Background="#141B34">
+      <DockPanel Margin="14,20">
+        <StackPanel DockPanel.Dock="Top" Margin="6,0,0,22" HorizontalAlignment="Left">
+          <Image x:Name="Logo" Width="52" Height="52" HorizontalAlignment="Left" FlowDirection="LeftToRight"/>
+          <TextBlock Text="Joya-layoutfixer" Foreground="White" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,0"/>
+        </StackPanel>
+        <Button DockPanel.Dock="Bottom" Background="Transparent" Foreground="#C9D0E6" FontSize="13" HorizontalAlignment="Left" Padding="12,6" Content="לעדכונים ולקוד ב-GitHub" Click="OpenSite"/>
+        <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Foreground="#9AA5C4" FontSize="13" Margin="14,0"/>
+        <StackPanel x:Name="Nav">
+          <RadioButton Style="{StaticResource Nav}" Content="מצב" Tag="0" IsChecked="True" Checked="Navigate"/>
+          <RadioButton Style="{StaticResource Nav}" Content="אפליקציות" Tag="1" Checked="Navigate"/>
+          <RadioButton Style="{StaticResource Nav}" Content="מילים" Tag="2" Checked="Navigate"/>
+          <RadioButton Style="{StaticResource Nav}" Content="הגדרות" Tag="3" Checked="Navigate"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Column="1" x:Name="Pages">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32,26"><StackPanel>
+        <TextBlock Style="{StaticResource Title}" Text="מצב"/>
+        <Border Style="{StaticResource Card}"><DockPanel>
+          <Button x:Name="PauseButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="TogglePause"/>
+          <CheckBox x:Name="AutoFix" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,20,0" Content="תיקון אוטומטי" Click="SettingChanged"/>
+          <StackPanel><StackPanel Orientation="Horizontal"><Ellipse x:Name="Dot" Width="12" Height="12" Margin="0,2,8,0"/><TextBlock x:Name="StatusText" FontSize="20" FontWeight="SemiBold"/></StackPanel>
+          <TextBlock x:Name="StatusNote" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel>
+        </DockPanel></Border>
+        <Border Style="{StaticResource Card}"><StackPanel>
+          <TextBlock Style="{StaticResource Head}" Text="בדיקת מילה"/>
+          <TextBlock Style="{StaticResource Note}" Text="מילה התפספסה? כתבו אותה כאן כמו שיצאה על המסך." Margin="0,0,0,8"/>
+          <TextBox x:Name="TestBox" TextChanged="TestWord" AutomationProperties.Name="בדיקת מילה"/>
+          <TextBlock x:Name="TestResult" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="16"/>
+        </StackPanel></Border>
+        <Border Style="{StaticResource Card}"><StackPanel>
+          <TextBlock x:Name="Counts" Style="{StaticResource Head}"/>
+          <ItemsControl x:Name="RecentList"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="הרשימה נשמרת בזיכרון בלבד ונמחקת ביציאה. מילים מטרמינלים ומעורכי קוד לא מוצגות."/>
+        </StackPanel></Border>
+      </StackPanel></ScrollViewer>
+      <DockPanel Margin="32,26" Visibility="Collapsed">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="אפליקציות"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,14" Text="במצב זהיר התיקון קורה רק אחרי רווח, אף פעם לא ב-Enter או ב-Tab, ורק כשיש ודאות גבוהה. מתאים לטרמינלים ולעורכי קוד."/>
+        <Border Style="{StaticResource Card}" Padding="8" Margin="0"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="AppList" Margin="10,4"/></ScrollViewer></Border>
+      </DockPanel>
+      <DockPanel Margin="32,26" Visibility="Collapsed">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="מילים"/>
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}"><StackPanel>
+          <TextBlock Style="{StaticResource Head}" Text="הוספת מילה"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8" Text="כתבו את המילה כמו שהיא יוצאת בפריסה הלא נכונה, למשל akuo."/>
+          <DockPanel><Button DockPanel.Dock="Right" Content="לעולם לא לתקן" Tag="never" Click="AddWord" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Content="תמיד לתקן" Tag="always" Click="AddWord" Margin="8,0,0,0"/><TextBox x:Name="NewWord" AutomationProperties.Name="מילה חדשה"/></DockPanel>
+        </StackPanel></Border>
+        <Border Style="{StaticResource Card}" Padding="8" Margin="0"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="WordList" Margin="10,4"/></ScrollViewer></Border>
+      </DockPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32,26" Visibility="Collapsed"><StackPanel>
+        <TextBlock Style="{StaticResource Title}" Text="הגדרות"/>
+        <Border Style="{StaticResource Card}"><StackPanel>
+          <TextBlock Style="{StaticResource Head}" Text="לוגו"/><StackPanel x:Name="Logos" Orientation="Horizontal"/>
+        </StackPanel></Border>
+        <Border Style="{StaticResource Card}"><StackPanel>
+          <TextBlock Style="{StaticResource Head}" Text="רגישות"/>
+          <ComboBox x:Name="Sensitivity" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="SettingChanged" AutomationProperties.Name="רגישות"><ComboBoxItem Content="זהירה: פחות תיקונים שגויים"/><ComboBoxItem Content="מאוזנת (מומלץ)"/><ComboBoxItem Content="נמרצת: פחות פספוסים"/></ComboBox>
+          <TextBlock Style="{StaticResource Head}" Text="המרה ידנית של המילה האחרונה או של טקסט מסומן" Margin="0,18,0,8"/>
+          <ComboBox x:Name="HotkeyBox" Padding="10,7" HorizontalAlignment="Left" MinWidth="330" SelectionChanged="SettingChanged" AutomationProperties.Name="קיצור מקלדת"><ComboBoxItem Content="Shift פעמיים"/><ComboBoxItem Content="מקש Pause"/></ComboBox>
+        </StackPanel></Border>
+        <Border Style="{StaticResource Card}"><StackPanel>
+          <CheckBox x:Name="StartupBox" Style="{StaticResource Switch}" Content="הפעלה עם Windows" Click="StartupChanged"/>
+          <CheckBox x:Name="MidWord" Style="{StaticResource Switch}" Content="תיקון באמצע מילה (ניסיוני)" Click="SettingChanged"/>
+        </StackPanel></Border>
+        <TextBlock Style="{StaticResource Note}" Text="הכול קורה במחשב הזה. שום מילה לא נשלחת לשום מקום."/>
+      </StackPanel></ScrollViewer>
+    </Grid>
+  </Grid>
+</Window>

@@ -1,0 +1,21 @@
+name: Something does not work / משהו לא עובד
+description: Crashes, freezes, an app where nothing is fixed
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect / מה קרה, ולמה ציפיתם
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: App version and Windows version / גרסת התוכנה וגרסת Windows
+      placeholder: 2.1.0, Windows 11
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / יומן
+      description: The last lines of %APPDATA%\Joya-layoutfixer\log.txt. It never contains what you typed.
+      render: text
