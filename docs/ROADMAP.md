@@ -14,11 +14,12 @@ Ordered by value to the people using it. To start something, open a draft pull r
 | | Why | Size | Done when |
 |---|---|---|---|
 | **1. Settings window on the Mac** | The menu has the basics, but no word check and no list of learned words | M | Same pages as on Windows |
-| **2. A hint when it is not sure** | A small bubble near the caret, Tab to accept. Turns a miss into one key, above all for messages of one word, where 12% are missed | L | It never takes focus or swallows a Tab nobody meant for it |
+| **2. The bubble on the Mac** | On Windows it offers the other word when it is not clear. About half of the missed one-word messages get it | M | It shows under the caret in Safari, Chrome and Notes, and never takes focus |
 | **3. Code-signed Windows installer** (owner) | People who download from GitHub still see the "unknown publisher" warning | S | The installer opens without it |
 
 ## Later
 
+- Autocomplete in Excel cells: a suggestion there may leave the first letter behind, as address bars did.
 - `winget install` for Windows and a Homebrew cask for the Mac.
 - Hidden passphrases in more terminals and in VS Code's terminal.
 - A weekly number: how many words were fixed. Counted on the computer, never the words.

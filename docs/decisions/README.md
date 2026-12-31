@@ -11,5 +11,6 @@ old one "replaced by". Do not edit history.
 | [4](0004-careful-mode.md) | Terminals and editors get a careful mode | in force |
 | [5](0005-no-network.md) | No network code, not even for updates | in force |
 | [6](0006-mac-shared-engine.md) | The Mac app uses the same C# engine | in force |
+| [7](0007-offer-when-unsure.md) | Offer the other word when unsure, with no key of its own | in force, Windows |
 
 New record: next number, half a page, with **Context**, **Decision**, **What it costs** and **What would change our mind**.

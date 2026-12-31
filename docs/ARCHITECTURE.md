@@ -57,8 +57,18 @@ written at the top of `CorrectionGate.cs`, and `CorrectionGateTests` covers them
 **Own keys.** Everything the app types is marked in `dwExtraInfo`. The "injected" flag is not used, since on-screen keyboards and dictation set it too.
 
 **Password fields.** `ContextGuard` asks the focused control through accessibility interfaces in the background and keeps the answer. No
-answer counts as a password field. In a terminal, `TerminalText` checks that the typed word is
+answer counts as a password field, but the word typed meanwhile is remembered and fixed on the next key once the answer is "no" (`TypingSession.LateFix`). In a terminal, `TerminalText` checks that the typed word is
 visible before fixing. It looks at the prompt line first (`PasswordPrompt`), because the same word may still be on screen from an earlier line.
+
+**The bubble.** `HintBubble` has a thread of its own, because asking a program where its caret is can take long. The window never takes focus and clicks go
+through it. No key is added: the double Shift that converts by hand accepts it. When a program does not say where its caret is, nothing is shown.
+
+**Address bars** select the rest of a suggestion while you type, so the first Backspace of a fix would delete only that. There a space goes first and is deleted with the word.
+On a Mac the selection is read and one more Delete is sent.
+
+**Games** are left alone: Windows reports the ones that take over the screen, and those in a borderless window are found in the list of games Windows keeps.
+
+**After a crash** Windows starts the app again (`RegisterApplicationRestart`), if it ran for a minute.
 
 **The hook dies sometimes.** Every five seconds `HookHealth` compares the last input Windows saw with the last the hook saw, and reinstalls it.
 
@@ -86,7 +96,7 @@ interface; `mac/Sources/CJoya/include/joyacore.h` must match it. NativeAOT has n
 | Settings and learned words | `%APPDATA%\Joya-layoutfixer\settings.json` | `~/Library/Application Support/Joya-layoutfixer/settings.json` |
 | Log: timings and errors, never words | `log.txt` next to it | none |
 
-Recent fixes are kept in memory only. A settings file that cannot be read is kept as `settings.json.bad` and the defaults are used.
+Recent fixes and the language usually written in each app are kept in memory only. A settings file that cannot be read is kept as `settings.json.bad` and the defaults are used.
 
 ## Known limits by design
 

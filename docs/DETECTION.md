@@ -32,8 +32,14 @@ grammar or meaning.
 6. **The words before it count too** (`TypingSession.NextLean`). Every word shifts the threshold for the next one: after words that fit the layout the
    next needs up to 1.5 more, after unclear words that lean the other way up to 4 less. One word can never outweigh that by itself, and the shift is
    forgotten on Enter, a click or a change of app. Careful mode does not use it.
+   **At the start of a line** nothing came before, so the language usually written in this app counts instead (`TypingSession.Habit`): up to 2, for or against. It is kept in memory
+   only, and does not count once the user switched the layout there by hand. More than 2 makes wrong fixes jump.
 7. **Not enough, but close?** The word is remembered as unclear. If the next word is fixed to that language, both are fixed together
    (`TypingSession`). This is how `nv akunl` becomes `מה שלומך`.
+8. **Still not enough, and nothing says otherwise?** From 2 up, the other reading is offered in a bubble (`KeyResult.Hint`). Lower would ask about every correct
+   `גם` and `עם`.
+
+A Hebrew reading that starts with an apostrophe loses 4: hardly any word does, and `was`, `who` and `want` come out that way because `w` is the apostrophe key.
 
 ## Careful mode
 
@@ -48,6 +54,9 @@ changes; of 3,483 words really written in capitals 3 would (`CNRS`, `CFTC`), and
 
 ## The user's own words
 
+A word the user typed, deleted and typed again with the same keys on the other layout counts like a conversion by hand: twice, and it is always fixed (`TypingSession.Retyped`).
+Not when the word was fine in the language it was first typed in, not after more than 20 seconds, and never in password fields, terminals or editors.
+
 `MyWords.Learn` reads a text the user picked and keeps the words that the lists lack and that appear twice. It skips a word whose keys spell a word in the other
 language, since knowing it would start changing that one. The kept words count as fairly common ones.
 
@@ -59,6 +68,8 @@ language, since knowing it would start changing that one. The kept words count a
 | Words on the wrong layout, one at a time | about 9 of 10 recognised | `WordModelTests`, every build |
 | Running text on the right layout, 286,000 words of news, comments and web pages | 39 changed | `tests/Benchmark`, by hand |
 | The same text started on the wrong layout | 0.3% left wrong | `tests/Benchmark`, by hand |
+| A message of one word on the wrong layout | 88.7% fixed, 90.6% in an app where that language is usual. Another 5.3% offered in the bubble | `tests/Benchmark`, by hand |
+| The bubble while typing on the right layout | 24 times in 286,000 words | `tests/Benchmark`, by hand |
 | 12.4 million words of source code, careful mode | 1,169 changed, about 1 in 10,000. 503 once the names it got wrong were added to `CodeApps` | measured by hand, December 2026 |
 
 Running text does so much better than single words because the first clear word takes the unclear ones before it along, and the keyboard is right from then on.

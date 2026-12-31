@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A small bubble offers the other word when it is not clear which one you meant, and two Shift presses accept it. Windows only for now; it can be turned off
+- A word typed right after moving to a field is fixed too, as soon as it is clear that this is not a password field
+- Learns from what you correct yourself: a word you deleted and typed again on the other layout twice is fixed from then on
+- Remembers which language you usually write in each app, until you quit, so short messages come out right more often
+- Fixes `was`, `what` and `want` typed on the Hebrew layout more often
+- A fix in the address bar of a browser no longer leaves the first letter behind
+- Stays out of games that run in a borderless window
+- Starts again by itself after a crash
 - Caps Lock left on: `AKUO` and `hELLO` are fixed and Caps Lock goes off. Capitals that were meant stay
 - Learns names and terms from a text you choose, such as an exported chat. The text itself is not kept
 - The app speaks English too. It follows the language of Windows, or the one you choose

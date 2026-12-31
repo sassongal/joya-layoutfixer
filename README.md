@@ -35,12 +35,13 @@ Prefer not to install? Download **`Joya-layoutfixer-portable.zip`**, unzip it an
 | **Fixes as you type** | Both directions, Hebrew ↔ English, on Space, Enter or Tab |
 | **Switches the keyboard for you** | After a fix, the next word is already in the right language |
 | **Goes back when it understands** | Short or unclear words are fixed together with the next word that settles it |
+| **Asks when it is not sure** | A small bubble offers the other word. Press Shift twice to take it, or just keep typing |
 | **Undo with Backspace** | Press it right after a fix. Undo the same word twice and it is left alone for good |
 | **Notices Caps Lock** | `AKUO` and `hELLO` are fixed and Caps Lock goes off. `NASA` stays |
-| **Learns your words** | Give it a text you wrote, and the names and terms in it are fixed too |
+| **Learns your words** | A word you corrected yourself twice is fixed from then on. Or give it a text you wrote, and the names and terms in it are fixed too |
 | **Fix by hand** | Press Shift twice to convert the last word, or text you selected |
 | **Works in terminals and code editors** | A careful mode built for commands, see below |
-| **Stays out of the way** | Off in password fields and full-screen games, and switchable per app |
+| **Stays out of the way** | Off in password fields and in games, and switchable per app |
 
 <p align="center">
   <img src="docs/images/window-status.png" alt="The main window: status, a box that checks what happens to a word, and recent fixes" width="49%">
@@ -64,7 +65,7 @@ An app like this sees every key you press, so here is exactly what it does with 
 
 - **There is no network code in it.** No account, telemetry, cloud or AI service. It does not check for updates either; the button in the window just opens this site in your browser.
 - **Nothing you type is saved.** The list of recent fixes lives in memory and disappears when you quit. The log holds timings and errors, never words.
-- **One exception, and you control it:** words you undo, convert by hand or teach it from a text are remembered in `%APPDATA%\Joya-layoutfixer\settings.json`, so it learns your preferences. You can see and remove them in the window. Nothing is learned in password fields, terminals or code editors.
+- **One exception, and you control it:** words you undo, convert or retype by hand, or teach it from a text are remembered in `%APPDATA%\Joya-layoutfixer\settings.json`, so it learns your preferences. You can see and remove them in the window. Nothing is learned in password fields, terminals or code editors.
 - **Password fields are skipped.** When it cannot tell whether a field is a password field, it does nothing until it can.
 
 The full [privacy policy](PRIVACY.md) says the same in more detail. The code is all here. Start with [`Engine.cs`](src/LayoutFixer.App/Engine.cs) and [`ContextGuard.cs`](src/LayoutFixer.App/ContextGuard.cs).
@@ -75,7 +76,7 @@ Every word you type is read twice: as it appears, and as it would look on the ot
 
 ## Known limits
 
-- **It misses some words.** In a sentence, 3 words in 1,000 stayed wrong in our tests on 286,000 words of real text. A message of one word is harder: about 9 of 10 are recognised.
+- **It misses some words.** In a sentence, 3 words in 1,000 stayed wrong in our tests on 286,000 words of real text. A message of one word is harder: about 9 of 10 are recognised, and half of the rest get the bubble.
 - **Names and rare words** may need a double Shift the first times. Convert a word by hand twice and it is fixed automatically from then on.
 - **Hidden passwords in a terminal** are left alone in Windows Terminal and the classic console: when what you type does not appear on screen, nothing is fixed. Other terminals, and terminals inside code editors, do not let the app check. There, pause it before typing a passphrase that has spaces.
 - **Windows running as administrator** are not reachable from a normal app, so nothing is fixed there.
@@ -122,7 +123,7 @@ On a Mac, with Xcode and the .NET 10 SDK, run `mac/build.sh`. The app appears in
 | `src/LayoutFixer.App` | Keyboard hook, password detection, typing the fix, tray icon |
 | `src/LayoutFixer.Window` | The settings window |
 | `src/LayoutFixer.Bridge`, `mac` | The Mac app: the same engine, with a menu bar app in Swift |
-| `tests` | 322 automated tests, plus tests that type into real apps on Windows and Mac |
+| `tests` | 351 automated tests, plus tests that type into real apps on Windows and Mac |
 | `store` | The Microsoft Store package and its texts |
 
 ## Contributing
