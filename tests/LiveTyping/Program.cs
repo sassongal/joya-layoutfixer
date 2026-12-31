@@ -82,15 +82,15 @@ internal static class Program
             GetWindowRect(bubble, out var area);
             var line = box.RectangleToScreen(box.ClientRectangle);
             bool shown = IsWindowVisible(bubble), near = area.Top >= line.Top && area.Top < line.Bottom + 60 && area.Right > line.Left && area.Left < line.Right;
-            using (var picture = new Bitmap(form.Width, form.Height + 60))
+            using (var picture = new Bitmap(form.Width + 100, form.Height + 60))
             using (var g = Graphics.FromImage(picture))
             {
                 IntPtr screen = GetDC(IntPtr.Zero), copy = g.GetHdc();
-                BitBlt(copy, 0, 0, picture.Width, picture.Height, screen, form.Left, form.Top, 0x40CC0020); // with see-through windows
+                BitBlt(copy, 0, 0, picture.Width, picture.Height, screen, form.Left - 100, form.Top, 0x40CC0020); // with see-through windows
                 g.ReleaseHdc(copy);
                 _ = ReleaseDC(IntPtr.Zero, screen);
                 int dark = 0; // the background of the bubble, really on screen and not under another window
-                for (int x = Math.Max(0, area.Left - form.Left); x < Math.Min(picture.Width, area.Right - form.Left); x++)
+                for (int x = Math.Max(0, area.Left - form.Left + 100); x < Math.Min(picture.Width, area.Right - form.Left + 100); x++)
                     for (int y = Math.Max(0, area.Top - form.Top); y < Math.Min(picture.Height, area.Bottom - form.Top); y++)
                         if (picture.GetPixel(x, y).GetBrightness() < 0.25) dark++;
                 shown &= dark > (area.Right - area.Left) * (area.Bottom - area.Top) / 2;

@@ -143,10 +143,12 @@ internal sealed class HintBubble : IDisposable
             float width = e.Graphics.MeasureString(_word + "?", word).Width;
             // The word is closest to where reading starts.
             bool right = UiText.IsHebrew;
+            // The question mark goes where the offered word ends, whatever the language of the app.
+            var inWord = new StringFormat(center) { FormatFlags = _word.Any(c => c is >= 'א' and <= 'ת') ? StringFormatFlags.DirectionRightToLeft : 0 };
             center.FormatFlags = right ? StringFormatFlags.DirectionRightToLeft : 0;
             var wordArea = new RectangleF(right ? Width - 10 * scale - width : 10 * scale, 0, width + 2, Height);
             var hintArea = right ? new RectangleF(0, 0, Width - width - 14 * scale, Height) : new RectangleF(width + 14 * scale, 0, Width, Height);
-            e.Graphics.DrawString(_word + "?", word, Brushes.White, wordArea, center);
+            e.Graphics.DrawString(_word + "?", word, Brushes.White, wordArea, inWord);
             e.Graphics.DrawString(_hotkey, small, grey, hintArea, center);
         }
 
