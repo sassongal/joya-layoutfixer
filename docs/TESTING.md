@@ -21,7 +21,7 @@ It types into the window in front. Leave the keyboard and mouse alone, and never
 
 ## Mac typing test
 
-CI builds the app once, then installs it on macOS 15, 26 and 27, gives it the Accessibility permission and types. Each run keeps `live.txt` and a picture of the
+CI builds the app once, then installs it on macOS 15, 26 and 27, gives it the Accessibility permission and types. Each run keeps `live.txt` and pictures of the
 screen. These machines have system protection turned off, so **the permission dialogs a real user sees are not tested there**.
 
 On your own Mac: run `mac/build.sh`, open the app, give both `Joya-layoutfixer` and `LiveTyping` the Accessibility permission, then

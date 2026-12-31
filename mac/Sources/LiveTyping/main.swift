@@ -75,17 +75,19 @@ final class Host: NSObject, NSApplicationDelegate {
             say("\(ok ? "ok  " : "FAIL") \(check.name)\(ok ? "" : ": got \(shown.debugDescription), expected \(check.expected.debugDescription)")")
         }
         var total = checks.count
-        for (name, ok, detail) in OtherApps(english: english, hebrew: hebrew, press: press).run() {
+        OtherApps(english: english, hebrew: hebrew, press: press) { name, ok, detail in
             total += 1
             if !ok { failed += 1 }
-            say("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail)")")
-        }
+            self.say("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail)")")
+        }.run()
         say("\(total - failed) of \(total) passed")
-        try! report.write(toFile: CommandLine.arguments[1], atomically: true, encoding: .utf8)
         exit(failed == 0 ? 0 : 1)
     }
 
-    func say(_ line: String) { report += line + "\n" }
+    func say(_ line: String) {
+        report += line + "\n"
+        try! report.write(toFile: CommandLine.arguments[1], atomically: true, encoding: .utf8)
+    }
 
     func press(_ code: CGKeyCode, _ gapMs: UInt32) {
         for down in [true, false] {

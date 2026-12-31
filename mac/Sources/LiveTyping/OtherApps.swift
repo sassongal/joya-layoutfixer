@@ -3,22 +3,21 @@ import AppKit
 import Carbon
 
 final class OtherApps {
-    typealias Result = (name: String, ok: Bool, detail: String)
     private let english: TISInputSource, hebrew: TISInputSource
     private let press: (CGKeyCode, UInt32) -> Void
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("joya-live")
-    private var results: [Result] = []
+    private let report: (String, Bool, String) -> Void
 
-    init(english: TISInputSource, hebrew: TISInputSource, press: @escaping (CGKeyCode, UInt32) -> Void) {
-        (self.english, self.hebrew, self.press) = (english, hebrew, press)
+    init(english: TISInputSource, hebrew: TISInputSource, press: @escaping (CGKeyCode, UInt32) -> Void,
+         report: @escaping (String, Bool, String) -> Void) {
+        (self.english, self.hebrew, self.press, self.report) = (english, hebrew, press, report)
     }
 
-    func run() -> [Result] {
+    func run() {
         try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         terminal()
         browser("Safari", [])
         browser("Google Chrome", ["--no-first-run", "--no-default-browser-check", "--user-data-dir=\(folder.path)/chrome"])
-        return results
     }
 
     private func terminal() {
@@ -31,7 +30,7 @@ final class OtherApps {
         """.write(to: script, atomically: true, encoding: .utf8)
         try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         open("Terminal", [script.path], [])
-        guard waitForFront("com.apple.Terminal") else { return results.append(("Terminal", false, "did not open")) }
+        guard waitForFront("com.apple.Terminal") else { return report("Terminal", false, "did not open") }
         Thread.sleep(forTimeInterval: 4)
 
         let lines: [(String, String, Bool, String)] = [
@@ -55,7 +54,7 @@ final class OtherApps {
         """.write(to: page, atomically: true, encoding: .utf8)
         open(app, [page.path], arguments)
         for _ in 0..<60 where !title().contains("joya|") { Thread.sleep(forTimeInterval: 0.5) }
-        guard title().contains("joya|") else { return results.append((app, false, "the page did not open, in front: \(title())")) }
+        guard title().contains("joya|") else { return report(app, false, "the page did not open, in front: \(title())") }
         Thread.sleep(forTimeInterval: 2)
 
         for (name, keys, startHebrew, expected) in [("Hebrew sentence", "akuo nv akunl ", false, "שלום מה שלומך"),
@@ -77,7 +76,7 @@ final class OtherApps {
 
     private func check(_ name: String, _ got: String, _ expected: String) {
         let text = got.trimmingCharacters(in: .whitespaces)
-        results.append((name, text == expected, "got \(text.debugDescription), expected \(expected.debugDescription)"))
+        report(name, text == expected, "got \(text.debugDescription), expected \(expected.debugDescription)")
     }
 
     private func type(_ keys: String, _ startHebrew: Bool) {
@@ -107,6 +106,7 @@ final class OtherApps {
     private func title() -> String {
         guard let pid = DispatchQueue.main.sync(execute: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) else { return "" }
         let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
         var window: CFTypeRef?, title: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &window) == .success, let window,
               AXUIElementCopyAttributeValue(window as! AXUIElement, kAXTitleAttribute as CFString, &title) == .success else { return "" }

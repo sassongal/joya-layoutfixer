@@ -16,8 +16,13 @@ open /Applications/Joya-layoutfixer.app
 sleep 8
 pgrep -x JoyaLayoutfixer || { echo "the app is not running"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 1; }
 report="$PWD/artifacts/mac/live.txt"
-open -W /Applications/LiveTyping.app --args "$report" || true
-screencapture -x artifacts/mac/screen.png || true
+open /Applications/LiveTyping.app --args "$report"
+mkdir -p artifacts/mac/screens
+for i in $(seq 1 30); do
+  sleep 10
+  screencapture -x "artifacts/mac/screens/$i.png" || true
+  pgrep -x LiveTyping > /dev/null || break
+done
 cat "$report"
 ls -la "$HOME/Library/Application Support/Joya-layoutfixer"
 ps -o rss=,%cpu= -p "$(pgrep -x JoyaLayoutfixer)"

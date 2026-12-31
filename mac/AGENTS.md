@@ -8,5 +8,5 @@ Also read the root [AGENTS.md](../AGENTS.md); its rules hold here.
 - Code inside `Engine.handle` holds up the keyboard of the whole Mac. No file access, no waiting. Accessibility calls only when a fix is about to be made; they have a time limit.
 - Always stop the tap when the permission is gone.
 - `live-test-ci.sh` edits the system's permission database. It is for GitHub's throwaway machines only and refuses to run elsewhere.
-- With no Mac at hand: push, open a pull request, and read `live.txt` and `screen.png` from the "Mac" workflow.
+- With no Mac at hand: push, open a pull request, and read `live.txt` and the pictures in `screens` from the "Mac" workflow.
 - Testing on your own Mac: a new unsigned build loses its Accessibility permission. Remove the old entry in System Settings and add the app again.

@@ -40,5 +40,5 @@ jobs:
           name: live-${{ matrix.machine }}
           path: |
             artifacts/mac/live.txt
-            artifacts/mac/screen.png
+            artifacts/mac/screens
           if-no-files-found: ignore
