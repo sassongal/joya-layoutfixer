@@ -54,7 +54,8 @@ written at the top of `CorrectionGate.cs`, and `CorrectionGateTests` covers them
 **Own keys.** Everything the app types is marked in `dwExtraInfo`. The "injected" flag is not used, since on-screen keyboards and dictation set it too.
 
 **Password fields.** `ContextGuard` asks the focused control through accessibility interfaces in the background and keeps the answer. No
-answer counts as a password field. In a terminal, `TerminalText` checks that the typed word is visible before fixing.
+answer counts as a password field. In a terminal, `TerminalText` checks that the typed word is
+visible before fixing. It looks at the prompt line first (`PasswordPrompt`), because the same word may still be on screen from an earlier line.
 
 **The hook dies sometimes.** Every five seconds `HookHealth` compares the last input Windows saw with the last the hook saw, and reinstalls it.
 
@@ -66,7 +67,8 @@ key that caused the fix. Nothing has to be held and replayed, so there is no gat
 **Switching layout takes a moment.** After a fix the next keys may still be printed on the old layout. For 0.4 seconds the tap writes the right
 character on each of them itself.
 
-**Passwords.** macOS turns on secure input in password fields and stops sending keys to the tap. The app also checks for it.
+**Passwords.** macOS turns on secure input in password fields and stops sending keys to the tap. The app also checks for it. In terminals the same
+visibility check runs as on Windows. When Terminal gives no answer, nothing is fixed.
 
 **Permission.** The tap needs Accessibility. It can be taken away at any time without notice, and a tap left behind can hold up the whole keyboard,
 so the app checks every second and removes the tap.
@@ -86,5 +88,6 @@ Recent fixes are kept in memory only. A settings file that cannot be read is kep
 ## Known limits by design
 
 - Windows running as administrator cannot be reached from a normal app.
-- Hidden passphrases cannot be recognised in terminals that do not expose their text, nor inside code editors.
+- Hidden passphrases cannot be recognised in terminals that do not expose their text, nor inside code editors. In terminals that do, a prompt that does
+  not say "password" or "passphrase" is missed if the same word is visible elsewhere on screen.
 - Only Hebrew and English.

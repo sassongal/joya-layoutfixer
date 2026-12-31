@@ -120,7 +120,7 @@ On a Mac, with Xcode and the .NET 10 SDK, run `mac/build.sh`. The app appears in
 | `src/LayoutFixer.App` | Keyboard hook, password detection, typing the fix, tray icon |
 | `src/LayoutFixer.Window` | The settings window |
 | `src/LayoutFixer.Bridge`, `mac` | The Mac app: the same engine, with a menu bar app in Swift |
-| `tests` | 284 automated tests, plus tests that type into real apps on Windows and Mac |
+| `tests` | 293 automated tests, plus tests that type into real apps on Windows and Mac |
 | `store` | The Microsoft Store package and its texts |
 
 ## Contributing
