@@ -1,0 +1,4 @@
+module CJoya {
+  header "joyacore.h"
+  export *
+}

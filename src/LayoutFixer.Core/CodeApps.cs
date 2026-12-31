@@ -11,6 +11,15 @@ public static class CodeApps
         "Orca.exe", "Vibeyard.exe",
     ];
 
+    /// The same on a Mac, by bundle id.
+    public static readonly string[] Mac =
+    [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty",
+        "com.github.wez.wezterm", "dev.warp.Warp-Stable", "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92",
+        "com.exafunction.windsurf", "dev.zed.Zed", "com.sublimetext.4", "com.jetbrains.intellij", "com.jetbrains.pycharm",
+        "com.jetbrains.WebStorm", "com.jetbrains.rider",
+    ];
+
     /// Commands and keywords. Typed correctly they are never touched; typed on the Hebrew layout they are fixed at once.
     private static readonly HashSet<string> Terms = new((
         "ls cd cp mv rm ps vi vim nano pwd cat top df du ln su git npm npx pnpm yarn bun node deno pip pipx uv uvx py python python3 " +

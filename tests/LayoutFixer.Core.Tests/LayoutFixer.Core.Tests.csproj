@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LayoutFixer.Core\LayoutFixer.Core.csproj" />
+    <ProjectReference Include="..\..\src\LayoutFixer.Bridge\LayoutFixer.Bridge.csproj" />
   </ItemGroup>
 
 </Project>

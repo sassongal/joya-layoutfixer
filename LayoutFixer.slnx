@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/LayoutFixer.App/LayoutFixer.App.csproj" />
+    <Project Path="src/LayoutFixer.Bridge/LayoutFixer.Bridge.csproj" />
     <Project Path="src/LayoutFixer.Core/LayoutFixer.Core.csproj" />
     <Project Path="src/LayoutFixer.Window/LayoutFixer.Window.csproj" />
   </Folder>

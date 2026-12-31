@@ -84,14 +84,14 @@ public enum SaveResult
 /// the app runs are kept (see <see cref="Save"/>).
 public sealed class SettingsStore
 {
-    private static readonly JsonSerializerOptions Options = new()
+    private static readonly SettingsJson Json = new(new JsonSerializerOptions
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // keep Hebrew readable, not \uXXXX
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new JsonStringEnumConverter<ManualHotkey>() },
         AllowTrailingCommas = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
-    };
+    });
 
     private readonly object _lock = new();
     private byte[]? _knownHash; // hash of the file as we last loaded or wrote it; null: no file then
@@ -164,7 +164,7 @@ public sealed class SettingsStore
             }
 
             string json;
-            lock (settings.Learned.SyncRoot) json = JsonSerializer.Serialize(settings, Options);
+            lock (settings.Learned.SyncRoot) json = JsonSerializer.Serialize(settings, Json.Settings);
             byte[] bytes = Encoding.UTF8.GetBytes(json);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
             string temp = Path + ".tmp";
@@ -180,7 +180,7 @@ public sealed class SettingsStore
     {
         try
         {
-            var settings = JsonSerializer.Deserialize<Settings>(bytes, Options);
+            var settings = JsonSerializer.Deserialize(bytes, Json.Settings);
             return settings is { Learned: not null, ExcludedProcesses: not null, CarefulProcesses: not null } ? settings : null;
         }
         catch (JsonException)
@@ -189,3 +189,7 @@ public sealed class SettingsStore
         }
     }
 }
+
+/// Reading and writing settings without reflection, which the Mac library (NativeAOT) does not have.
+[JsonSerializable(typeof(Settings))]
+internal sealed partial class SettingsJson : JsonSerializerContext;
