@@ -7,8 +7,21 @@
 | `store-package` job in `ci.yml` | The Windows Store package installs, starts and listens | every push |
 | `types-into-a-real-window` job in `mac.yml` | The built Mac app fixes real key presses in a text window, Terminal, Safari and Chrome, on three macOS versions | every push to `main` and pull request |
 | `tools/run-live.ps1` | The built Windows app fixes real key presses in a text window, Windows Terminal, the classic console and Chrome | by hand |
+| `tests/Benchmark` | How many words of real running text come out wrong. Run it before and after every change to detection | by hand, any system |
 | `tests/WindowShots` | What the settings window looks like | by hand |
 | `tests/manual/CHECKLIST.md` | Everything else: full-screen games, administrator windows, clipboard history | by hand, before a big release |
+
+## Measuring detection
+
+```bash
+python3 tools/get-bench-text.py                                                   # once: text to artifacts/bench
+dotnet run -c Release --project tests/Benchmark -- artifacts/bench/*.dev.txt      # tune on these
+dotnet run -c Release --project tests/Benchmark -- artifacts/bench/*.test.txt     # judge by these, put them in the pull request
+```
+
+**Wrong fixes** counts changes in text typed on the right layout: the number that may not go up. **Missed** counts words still wrong when the whole line was
+started on the wrong layout. **After switch** is the hard case: the writer changes language in the middle of a line and forgets the keyboard. `--show` lists
+every word. Version 2.2.0 on the test files: 66 wrong fixes, 1,075 missed, 1,451 after a switch. Now: 39, 950 and 1,411.
 
 ## Windows typing test
 

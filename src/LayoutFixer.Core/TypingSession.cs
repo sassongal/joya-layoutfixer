@@ -49,6 +49,11 @@ public sealed class TypingSession
     /// In the middle of a line that began on the right layout, an unsure word needs this much evidence to go along.
     private const double MidLineEvidence = 1.5;
 
+    // How words lean on each other. Tuned on running text, see docs/DETECTION.md.
+    private const double LanguageChange = 0.02;  // chance that the next word is in the other language
+    private const double WordSays = 8;           // the most one word can say
+    private const double MostTowardsFix = 4, MostAgainstFix = 1.5;
+
     private sealed class WordRecord
     {
         public List<KeyStroke> Keys { get; } = new();
@@ -77,6 +82,8 @@ public sealed class TypingSession
     private long _pasteGuardUntil;
     private long _lastManualAt;
     private Lang? _lastManualTarget;
+    /// How much the words so far suggest that the writer means the other language (natural log, 0: no idea).
+    private double _lean;
 
     public TypingSession(LayoutMap map, Detector detector, LearnedWords learned)
     {
@@ -206,7 +213,8 @@ public sealed class TypingSession
         if (!word.MidWordFixed && !word.NoAutoFix && ctx.AutoFixAllowed && (isSpace || !ctx.Careful) && k.TimeMs >= _pasteGuardUntil
             && word.Lang == ctx.CurrentLang)
         {
-            word.Verdict = _detector.Evaluate(word.Keys, word.Lang, ctx.Careful);
+            word.Verdict = _detector.Evaluate(word.Keys, word.Lang, ctx.Careful, ctx.Careful ? 0 : _lean);
+            if (!word.Verdict.Neutral) _lean = word.Verdict.Fix ? -MostAgainstFix : NextLean(_lean, word.Verdict.Evidence);
             if (word.Verdict.Fix) command = BuildAutoFix(word, undoable: isSpace);
         }
         else if (word.MidWordFixed && isSpace && !word.NoAutoFix)
@@ -226,8 +234,17 @@ public sealed class TypingSession
         {
             _recent.Clear();
             _lastManualTarget = null;
+            _lean = 0;
         }
         return command is null ? KeyResult.PassThrough : KeyResult.Blocked(command);
+    }
+
+    /// What the next word should expect, after a word that said <paramref name="evidence"/>.
+    private static double NextLean(double lean, double evidence)
+    {
+        double odds = Math.Exp(lean + Math.Clamp(evidence, -WordSays, WordSays));
+        double next = (odds * (1 - LanguageChange) + LanguageChange) / (odds * LanguageChange + 1 - LanguageChange);
+        return Math.Clamp(Math.Log(next), -MostAgainstFix, MostTowardsFix);
     }
 
     private ReplaceCommand BuildAutoFix(WordRecord word, bool undoable)
@@ -244,9 +261,10 @@ public sealed class TypingSession
         {
             // Something before the run was typed on purpose on this layout, so only words that lean the other way follow.
             int start = _recent.Count;
-            while (start > first && _recent[start - 1].Verdict.Evidence >= MidLineEvidence) start--;
+            while (start > first && (_recent[start - 1].Verdict.Neutral || _recent[start - 1].Verdict.Evidence >= MidLineEvidence)) start--;
             first = start;
         }
+        while (first < _recent.Count && _recent[first].Verdict.Neutral) first++; // a number alone is no reason to go further back
         for (int i = _recent.Count - 1; i >= first; i--)
         {
             var previous = _recent[i];
@@ -354,5 +372,6 @@ public sealed class TypingSession
         _recent.Clear();
         _lastAuto = null;
         _lastManualTarget = null;
+        _lean = 0;
     }
 }

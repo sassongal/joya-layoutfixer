@@ -6,6 +6,9 @@ public sealed record Verdict(bool Fix, Lang Target, string Replacement, bool Bor
 {
     public static readonly Verdict None = new(false, Lang.En, "", false);
 
+    /// A number: it says nothing about the language, so the words around it decide.
+    public bool Neutral { get; init; }
+
     /// How much likelier the replacement is than the typed word (natural log). 0 when no <see cref="WordModel"/> judged it.
     public double Evidence { get; init; }
 }
@@ -55,12 +58,14 @@ public sealed class Detector
 
     /// Decide about a finished word that was typed while <paramref name="typedIn"/> was the active layout.
     /// <paramref name="careful"/>: a terminal or code editor, where most tokens are in no dictionary.
-    public Verdict Evaluate(IReadOnlyList<KeyStroke> keys, Lang typedIn, bool careful = false)
+    /// <paramref name="lean"/>: how much the words before it suggest that the writer means the other language (natural log).
+    public Verdict Evaluate(IReadOnlyList<KeyStroke> keys, Lang typedIn, bool careful = false, double lean = 0)
     {
         if (keys.Count == 0) return Verdict.None;
         var target = typedIn.Other();
         string typed = _map.Render(keys, typedIn);
         string alt = _map.Render(keys, target);
+        if (IsNumber(typed) || IsNumber(alt)) return new Verdict(false, target, alt, true) { Neutral = true }; // "1990", "10ת" for "10,"
         if (typed == alt) return Verdict.None; // nothing to fix (e.g. ALL-CAPS Latin on the Hebrew layout)
         if (StartsWithPunctuationOverLetter(keys, typedIn, target)) return Verdict.None;
         string typedCore = TokenFilter.Core(typed);
@@ -80,7 +85,7 @@ public sealed class Detector
         }
 
         if (_enModel is not null && _heModel is not null)
-            return Compare(typedCore, altCore, alt, typedIn == Lang.En ? _enModel : _heModel, target == Lang.En ? _enModel : _heModel, target, careful);
+            return Compare(typedCore, altCore, alt, typedIn == Lang.En ? _enModel : _heModel, target == Lang.En ? _enModel : _heModel, target, careful, lean);
 
         var source = For(typedIn);
         var destination = For(target);
@@ -96,7 +101,14 @@ public sealed class Detector
             : new Verdict(false, target, alt, true);
     }
 
-    private Verdict Compare(string typedCore, string altCore, string alt, WordModel source, WordModel destination, Lang target, bool careful)
+    /// Digits, with at most one punctuation mark after them.
+    private static bool IsNumber(string word)
+    {
+        int digits = word.TakeWhile(char.IsAsciiDigit).Count();
+        return digits > 0 && (digits == word.Length || (digits == word.Length - 1 && ".,:;?!".Contains(word[^1])));
+    }
+
+    private Verdict Compare(string typedCore, string altCore, string alt, WordModel source, WordModel destination, Lang target, bool careful, double lean)
     {
         Verdict Weak(double evidence) => new(false, target, alt, true) { Evidence = evidence };
 
@@ -104,7 +116,7 @@ public sealed class Detector
         var (altP, altKnown) = destination.Judge(altCore);
         double evidence = altP - typedP;
         if (altCore.Length == 2 && (careful || !WordModel.IsShortFixTarget(target, altCore)))
-            return WordModel.IsShortWord(target, altCore) && evidence > WeakKnown ? Weak(evidence) : Verdict.None;
+            return WordModel.IsShortWord(target, altCore) && evidence > WeakKnown ? Weak(evidence) : Verdict.None with { Evidence = evidence };
 
         double strictness = Margin - DefaultMargin; // the user's setting, relative to its default
         bool acronym = target == Lang.He && altCore.Length >= 4 && altCore[^2] is '"' or '״';
@@ -112,8 +124,8 @@ public sealed class Detector
             ? Math.Max(typedKnown ? TypedIsAWord : KnownWord, altCore.Length <= 3 ? ThreeLetters : 0)
             : acronym ? UnknownAcronym : altCore.Length >= 5 ? UnknownWord : double.PositiveInfinity;
         if (careful) required = altKnown ? required + CarefulExtra : double.PositiveInfinity;
-        if (evidence >= required + strictness) return new Verdict(true, target, alt, false) { Evidence = evidence };
-        return evidence > (altKnown ? WeakKnown : WeakUnknown) ? Weak(evidence) : Verdict.None;
+        if (evidence + lean >= required + strictness) return new Verdict(true, target, alt, false) { Evidence = evidence };
+        return evidence > (altKnown ? WeakKnown : WeakUnknown) ? Weak(evidence) : Verdict.None with { Evidence = evidence };
     }
 
     /// A word cannot start with punctuation. If the first printing key is a letter as typed but punctuation on the

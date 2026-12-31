@@ -70,12 +70,25 @@ public class WordModelTests(ITestOutputHelper output)
     [InlineData("עם מי אתה מדבר עכשיו", Lang.He)]
     [InlineData("היי מה קורה אחי", Lang.He)]
     [InlineData("תשלח לי את הקובץ בבקשה", Lang.He)]
+    [InlineData("בשנת 1990 נולדתי בחיפה", Lang.He)]       // the number goes along with the words around it
+    [InlineData("יש לי 10, אולי 12, שקלים", Lang.He)]
     [InlineData("so what do you want from me", Lang.En)]
     [InlineData("please send me the file", Lang.En)]
-    public void A_sentence_started_on_the_wrong_layout_ends_up_right(string sentence, Lang lang)
+    [InlineData("yessss that is soooo good", Lang.En)]
+    public void A_sentence_started_on_the_wrong_layout_ends_up_right(string sentence, Lang lang) =>
+        Assert.Equal(sentence, TypeSentence(sentence, lang, lang.Other()));
+
+    [Theory]
+    [InlineData("דייייי כבר עם זה", Lang.He)]
+    [InlineData("ברוווווור לגמרי", Lang.He)]
+    [InlineData("הבית יקר מאוד", Lang.He)]
+    [InlineData("we were 10, maybe 12, people", Lang.En)]
+    public void A_sentence_typed_on_the_right_layout_is_left_alone(string sentence, Lang lang) =>
+        Assert.Equal(sentence, TypeSentence(sentence, lang, lang));
+
+    private static string TypeSentence(string sentence, Lang lang, Lang active)
     {
         var session = new TypingSession(Map, NewDetector(), new LearnedWords());
-        var active = lang.Other();
         string screen = "";
         long time = 0;
         foreach (var word in sentence.Split(' '))
@@ -93,7 +106,7 @@ public class WordModelTests(ITestOutputHelper output)
             }
             screen += " ";
         }
-        Assert.Equal(sentence, screen.TrimEnd());
+        return screen.TrimEnd();
     }
 
     [Theory]

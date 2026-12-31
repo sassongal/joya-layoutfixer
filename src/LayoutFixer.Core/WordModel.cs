@@ -10,6 +10,7 @@ public sealed class WordModel
     private const double UnknownWordPenalty = 3;   // log cost of "a word we have never seen"
     private const double PrefixPenalty = 2.5;      // log cost of a stripped Hebrew prefix or English suffix
     private const double ContractionPenalty = 1.5;
+    private const double StretchPenalty = 2;       // log cost of "soooo" instead of "so"
     private const double JunkPenalty = 6;          // a part between hyphens with no letters in it
 
     private static readonly HashSet<string> Contractions = new(StringComparer.Ordinal) { "t", "s", "m", "re", "ve", "ll", "d" };
@@ -82,6 +83,36 @@ public sealed class WordModel
     }
 
     private (double, bool) JudgePart(string part)
+    {
+        if (!IsStretched(part)) return JudgeWord(part);
+        // "דייייי", "soooo": judged as the word it stretches, with one or two of the repeated letter.
+        var (one, oneKnown) = JudgeWord(Squeeze(part, 1));
+        var (two, twoKnown) = JudgeWord(Squeeze(part, 2));
+        return oneKnown == twoKnown ? (Math.Max(one, two) - StretchPenalty, oneKnown) : ((oneKnown ? one : two) - StretchPenalty, true);
+    }
+
+    private static bool IsStretched(string word)
+    {
+        for (int i = 2; i < word.Length; i++)
+            if (word[i] == word[i - 1] && word[i] == word[i - 2]) return true;
+        return false;
+    }
+
+    /// Cuts every run of three or more equal letters down to <paramref name="keep"/>.
+    private static string Squeeze(string word, int keep)
+    {
+        var result = new System.Text.StringBuilder(word.Length);
+        for (int i = 0; i < word.Length;)
+        {
+            int run = 1;
+            while (i + run < word.Length && word[i + run] == word[i]) run++;
+            result.Append(word[i], run >= 3 ? keep : run);
+            i += run;
+        }
+        return result.ToString();
+    }
+
+    private (double, bool) JudgeWord(string part)
     {
         bool acronym = false;
         string word;

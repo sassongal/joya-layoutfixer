@@ -1,0 +1,80 @@
+// Types running text through the engine and counts what goes wrong. Usage: dotnet run -c Release --project tests/Benchmark -- <files>
+// Each file holds one sentence per line. The language is taken from the text. See docs/TESTING.md.
+using System.Text;
+using LayoutFixer.Core;
+
+var map = LayoutMap.CreateStandard();
+StreamReader Open(string file) => new(Path.Combine(AppContext.BaseDirectory, "data", file));
+Lexicon Words(Lang lang, string file) { using var reader = Open(file); return new Lexicon(WordList.Load(lang, reader)); }
+WordModel Model(Lang lang, string file) { using var reader = Open(file); return WordModel.Load(lang, reader); }
+var detector = new Detector(map, Words(Lang.En, "en_50k.txt"), Words(Lang.He, "he_50k.txt"), new LearnedWords(), 0,
+    Model(Lang.En, "en_model.txt"), Model(Lang.He, "he_model.txt"));
+new Settings().ConfigureDetector(detector);
+
+bool show = args.Contains("--show");
+var texts = args.Where(a => a != "--show").Select(file => (Name: Path.GetFileNameWithoutExtension(file), Lines: Read(file))).ToList();
+var others = texts.SelectMany(t => t.Lines).ToLookup(line => TextLanguage.Guess(line));
+
+Console.WriteLine($"{"text",-16}{"words",9}{"wrong fixes",13}{"per 100k",10}{"missed",9}{"% missed",10}{"after switch",14}{"% missed",10}");
+foreach (var (name, lines) in texts)
+{
+    int words = 0, wrong = 0, missed = 0, switchWords = 0, switchMissed = 0;
+    for (int i = 0; i < lines.Count; i++)
+    {
+        var lang = TextLanguage.Guess(lines[i]);
+        var line = lines[i];
+        words += line.Length == 0 ? 0 : line.Split(' ').Length;
+        wrong += Differences(line, Type([(line, lang)], lang), "changed");             // on the right layout: nothing may change
+        missed += Differences(line, Type([(line, lang)], lang.Other()), "missed");     // on the wrong layout: everything must
+        // The writer changes language in the middle of a line and forgets to switch the keyboard.
+        var pool = others[lang.Other()].ToList();
+        if (pool.Count == 0) continue;
+        string before = string.Join(' ', pool[i * 31 % pool.Count].Split(' ').Take(4)), after = string.Join(' ', line.Split(' ').Take(8));
+        switchWords += after.Split(' ').Length;
+        switchMissed += Differences(before + " " + after, Type([(before, lang.Other()), (after, lang)], lang.Other()), "after switch");
+    }
+    Console.WriteLine($"{name,-16}{words,9}{wrong,13}{wrong * 100_000.0 / words,10:0.0}{missed,9}{missed * 100.0 / words,10:0.00}{switchMissed,14}{switchMissed * 100.0 / Math.Max(1, switchWords),10:0.00}");
+}
+
+int Differences(string expected, string screen, string what)
+{
+    string[] a = expected.Split(' '), b = screen.Split(' ');
+    int count = 0;
+    for (int i = 0; i < a.Length; i++)
+        if (i >= b.Length || a[i] != b[i]) { count++; if (show) Console.WriteLine($"  {what}: {a[i]}  ({(i < b.Length ? b[i] : "")})"); }
+    return count;
+}
+
+/// Presses the keys that spell the parts, starting on layout <paramref name="active"/>, and returns what is on screen.
+string Type((string Text, Lang Lang)[] parts, Lang active)
+{
+    var session = new TypingSession(map, detector, new LearnedWords());
+    var screen = new StringBuilder();
+    long time = 0;
+    foreach (var (text, lang) in parts)
+        foreach (var word in text.Split(' '))
+        {
+            var context = new TypingContext(active, true, false);
+            foreach (var key in map.ToKeys(word, lang))
+            {
+                session.OnKey(new KeyInput(key.Vk, true, key.Shift, false, false, false, time += 60), context);
+                if (map.TryGetChar(active, key, out char c)) screen.Append(c);
+            }
+            if (session.OnKey(new KeyInput(Vk.Space, true, false, false, false, false, time += 60), context).Command is { } fix)
+            {
+                screen.Length -= fix.Backspaces;
+                screen.Append(fix.Text);
+                active = fix.SwitchTo;
+            }
+            screen.Append(' ');
+        }
+    return screen.ToString(0, Math.Max(0, screen.Length - 1));
+}
+
+/// Keeps the words that one layout can type. A word of the other language inside a sentence is a layout change of its own.
+List<string> Read(string file) => [.. File.ReadLines(file).Select(line =>
+{
+    var lang = TextLanguage.Guess(line);
+    return string.Join(' ', line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(word =>
+        word.All(c => map.TryGetKey(lang, c, out _)) && (lang == Lang.En || !word.Any(char.IsAsciiLetter))));
+}).Where(line => line.Contains(' '))];
