@@ -405,7 +405,11 @@ public class CorrectionGateTests
     [Fact]
     public void Concurrent_corrections_never_lose_or_reorder_keys()
     {
-        const int keys = 10_000;
+        // At least this many keys, and more until some were held and some were not: a busy machine may run the threads one after the other.
+        const int atLeast = 10_000;
+        int keys = 0;
+        bool typing = true;
+        var limit = System.Diagnostics.Stopwatch.StartNew();
         var app = new List<int>();
         int seen = 0, passed = 0;
         var gate = new CorrectionGate<int>((key, _) =>
@@ -423,7 +427,7 @@ public class CorrectionGateTests
             try
             {
                 start.SignalAndWait();
-                for (int i = 0; i < 1000; i++)
+                while (Volatile.Read(ref typing))
                 {
                     int token = gate.Begin();
                     Thread.SpinWait(200);
@@ -438,8 +442,9 @@ public class CorrectionGateTests
             try
             {
                 start.SignalAndWait();
-                for (int key = 0; key < keys; key++)
+                while (keys < atLeast || ((passed == 0 || passed == keys) && limit.Elapsed < TimeSpan.FromSeconds(30)))
                 {
+                    int key = keys++;
                     // The hook: a key that is not held reaches the app directly.
                     if (!gate.TryHold(key, 0))
                     {
@@ -450,6 +455,7 @@ public class CorrectionGateTests
                 }
             }
             catch (Exception ex) { failure = ex; }
+            finally { Volatile.Write(ref typing, false); }
         });
         worker.Start();
         typist.Start();
