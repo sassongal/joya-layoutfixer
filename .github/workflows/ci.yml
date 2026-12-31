@@ -45,7 +45,12 @@ jobs:
           if ($report -match '^FAIL|lost focus|^SKIP' -or -not ($report -match '^PASS')) { exit 1 }
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: live-windows, path: artifacts/live.*, if-no-files-found: ignore }
+        with:
+          name: live-windows
+          path: |
+            artifacts/live.*
+            artifacts/window
+          if-no-files-found: ignore
 
   store-package:
     runs-on: windows-latest
