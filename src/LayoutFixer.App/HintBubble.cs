@@ -126,6 +126,7 @@ internal sealed class HintBubble : IDisposable
             using (var shape = Rounded(new Rectangle(0, 0, width, height), (int)(9 * scale))) Region = new Region(shape);
             AccessibleName = _word + "?";
             Visible = true;
+            SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10); // above other windows that stay on top; no move, size or focus
             Invalidate();
             _timer.Interval = ShownMs;
             _timer.Start();
@@ -188,6 +189,7 @@ internal sealed class HintBubble : IDisposable
         }
 
         [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hwnd, ref Win32.POINT point);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
         [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
     }
 }

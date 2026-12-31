@@ -81,14 +81,19 @@ internal static class Program
             using (var picture = new Bitmap(form.Width, form.Height + 60))
             using (var g = Graphics.FromImage(picture))
             {
-                g.CopyFromScreen(form.Location, Point.Empty, picture.Size);
+                g.CopyFromScreen(form.Location, Point.Empty, picture.Size, CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
+                int dark = 0; // the background of the bubble, really on screen and not under another window
+                for (int x = Math.Max(0, area.Left - form.Left); x < Math.Min(picture.Width, area.Right - form.Left); x++)
+                    for (int y = Math.Max(0, area.Top - form.Top); y < Math.Min(picture.Height, area.Bottom - form.Top); y++)
+                        if (picture.GetPixel(x, y).GetBrightness() < 0.25) dark++;
+                shown &= dark > (area.Right - area.Left) * (area.Bottom - area.Top) / 2;
                 picture.Save(Path.ChangeExtension(args[0], ".png"));
             }
             for (int i = 0; i < 2; i++) { Tap(0xA0, false); await Task.Delay(80); }
             await Task.Delay(500);
             bool ok = shown && near && GetForegroundWindow() == form.Handle && box.Text == "אין " && !IsWindowVisible(bubble);
             if (ok) passed++;
-            report.AppendLine($"{(ok ? "PASS" : "FAIL")}  the bubble: shown {shown}, next to the text {near}, after two Shift taps [{box.Text}], gone {!IsWindowVisible(bubble)}");
+            report.AppendLine($"{(ok ? "PASS" : "FAIL")}  the bubble: shown {shown}, next to the text {near}, after two Shift taps [{box.Text}], gone {!IsWindowVisible(bubble)}, at {area.Left - form.Left},{area.Top - form.Top} size {area.Right - area.Left}x{area.Bottom - area.Top}");
         }
 
         async Task Run(TextBox field, string text, string expected, InputLanguage start, bool focusAgain = false)
