@@ -22,8 +22,10 @@ mkdir -p artifacts/mac/screens
 for i in $(seq 1 30); do
   sleep 10
   screencapture -x "artifacts/mac/screens/$i.png" || true
-  pgrep -x LiveTyping > /dev/null || break
+  grep -qs ' passed$' "$report" && break
+  [ "$i" -lt 6 ] || pgrep -x LiveTyping > /dev/null || break # a slow machine may need a while to open it
 done
+ls ~/Library/Logs/DiagnosticReports 2>/dev/null || true
 cat "$report"
 ls -la "$HOME/Library/Application Support/Joya-layoutfixer"
 ps -o rss=,%cpu= -p "$(pgrep -x JoyaLayoutfixer)"
