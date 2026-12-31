@@ -95,7 +95,16 @@ internal static class OtherApps
             return;
         }
         await Task.Delay(which == "cursor" ? 6000 : 2500);
-        if (which == "whatsapp") { Chord(0x46); await Task.Delay(800); } // Ctrl+F: the search box
+        if (which == "whatsapp") 
+        {
+            Chord(0x46); await Task.Delay(1500); // Ctrl+F: the search box
+            var field = await Task.Run(() => System.Windows.Automation.AutomationElement.FocusedElement.Current);
+            if (GetForegroundWindow() != window || !new[] { "Search", "חיפוש", "חפש" }.Any(field.Name.Contains)) // never into a chat
+            {
+                report.AppendLine($"SKIP  whatsapp: the search box does not have the focus ({field.ControlType.ProgrammaticName})");
+                return;
+            }
+        }
 
         if (which == "addressbar") { await AddressBar(); PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); return; }
         var cases = inTerminal || which == "cursor" ? CodeCases : TextCases;
