@@ -44,7 +44,7 @@
           <Image x:Name="LogoImage" Width="52" Height="52" HorizontalAlignment="Left" FlowDirection="LeftToRight"/>
           <TextBlock Text="Joya-layoutfixer" Foreground="White" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,0"/>
         </StackPanel>
-        <Button DockPanel.Dock="Bottom" Background="Transparent" Foreground="#C9D0E6" FontSize="13" HorizontalAlignment="Left" Padding="12,6" x:Name="SiteButton" Content="{l:T 'לעדכונים ולקוד ב-GitHub', 'Updates and code on GitHub'}" Click="OpenSite"/>
+        <Button DockPanel.Dock="Bottom" Background="Transparent" Foreground="#C9D0E6" FontSize="13" HorizontalAlignment="Left" Padding="12,6" x:Name="SiteButton" Content="{l:T 'לעדכונים ולקוד ב-GitHub', 'Updates on GitHub'}" Click="OpenSite"/>
         <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Foreground="#9AA5C4" FontSize="13" Margin="14,0"/>
         <StackPanel x:Name="Nav">
           <RadioButton Style="{StaticResource Nav}" Content="{l:T 'מצב', 'Status'}" Tag="0" IsChecked="True" Checked="Navigate"/>
@@ -61,7 +61,7 @@
           <Button x:Name="PauseButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="TogglePause"/>
           <CheckBox x:Name="AutoFix" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,20,0" Content="{l:T 'תיקון אוטומטי', 'Fix automatically'}" Click="SettingChanged"/>
           <StackPanel><StackPanel Orientation="Horizontal"><Ellipse x:Name="Dot" Width="12" Height="12" Margin="0,2,8,0"/><TextBlock x:Name="StatusText" FontSize="20" FontWeight="SemiBold"/></StackPanel>
-          <TextBlock x:Name="StatusNote" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel>
+          <TextBlock x:Name="StatusNote" Style="{StaticResource Note}" Margin="0,4,16,0"/></StackPanel>
         </DockPanel></Border>
         <Border Style="{StaticResource Card}"><StackPanel>
           <TextBlock Style="{StaticResource Head}" Text="{l:T 'בדיקת מילה', 'Check a word'}"/>

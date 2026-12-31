@@ -34,6 +34,9 @@ int32_t joya_set_app(const char *bundle_id);
 void joya_set_app_mode(const char *bundle_id, int32_t mode);
 int32_t joya_fix_count(void);
 int32_t joya_recent(int32_t index, uint16_t *text, int32_t capacity);
+int32_t joya_learn(const uint16_t *text, int32_t length); // any thread
+int32_t joya_my_words(void);
+void joya_forget_my_words(void);
 int32_t joya_password_prompt(const uint16_t *line, int32_t length);
 void joya_flush(void);
 

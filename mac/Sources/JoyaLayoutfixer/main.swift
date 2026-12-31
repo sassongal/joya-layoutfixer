@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import CJoya
 import ServiceManagement
+import UniformTypeIdentifiers
 
 private let hebrewUI = Locale.preferredLanguages.first?.hasPrefix("he") ?? false
 private func text(_ hebrew: String, _ english: String) -> String { hebrewUI ? hebrew : english }
@@ -78,6 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(menu, engine.isPaused ? text("להמשיך עכשיו", "Resume now") : text("הפסקה לשעה", "Pause for an hour"), #selector(togglePause))
         addAppMenu(menu)
         addRecent(menu)
+        add(menu, text("לימוד מילים מקובץ טקסט…", "Learn words from a text file…"), #selector(learnFromFile))
+        if joya_my_words() > 0 {
+            add(menu, text("לשכוח \(joya_my_words()) מילים שנלמדו מטקסט", "Forget \(joya_my_words()) words learned from a text"), #selector(forgetMyWords))
+        }
         menu.addItem(.separator())
         add(menu, text("הפעלה עם כניסה למחשב", "Open at login"), #selector(toggleLogin), checked: SMAppService.mainApp.status == .enabled)
         add(menu, text("אתר הפרויקט", "Project page"), #selector(openSite))
@@ -118,6 +123,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func togglePause() { engine.pausedUntil = engine.isPaused ? nil : Date().addingTimeInterval(3600) }
     @objc private func setMode(_ sender: NSMenuItem) { engine.setMode(Int32(sender.tag), for: engine.appId) }
     @objc private func openSite() { NSWorkspace.shared.open(URL(string: "https://github.com/sassongal/joya-layoutfixer")!) }
+
+    /// Names and terms that repeat in a text the user wrote. The text itself is not kept.
+    @objc private func learnFromFile() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.message = text("בחרו טקסט שכתבתם, למשל ייצוא של שיחת וואטסאפ. שמות ומונחים שחוזרים בו יתוקנו מעכשיו לבד.",
+                             "Pick a text you wrote, such as an exported WhatsApp chat. Names and terms that repeat in it are fixed from now on.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        DispatchQueue.global(qos: .userInitiated).async { // not in the way of the keyboard
+            var encoding = String.Encoding.utf8
+            guard let contents = try? String(contentsOf: url, usedEncoding: &encoding), contents.utf16.count < 20_000_000 else {
+                return DispatchQueue.main.async { self.show(text("לא הצלחתי לקרוא את הקובץ.", "The file could not be read.")) }
+            }
+            let units = Array(contents.utf16)
+            let learned = joya_learn(units, Int32(units.count))
+            DispatchQueue.main.async {
+                self.show(learned == 0 ? text("לא נמצאו מילים חדשות שחוזרות בטקסט.", "No new words that repeat in this text.")
+                    : text("נלמדו \(learned) מילים חדשות.", "Learned \(learned) new words."))
+            }
+        }
+    }
+
+    @objc private func forgetMyWords() { joya_forget_my_words() }
 
     @objc private func openPermissions() {
         askForPermission()

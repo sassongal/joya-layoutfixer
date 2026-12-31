@@ -251,11 +251,13 @@ public partial class MainWindow : System.Windows.Window
         }
         WordList.Children.Clear();
         if (words.Length == 0) WordList.Children.Add(new TextBlock { Text = T("אין עדיין מילים. ביטול של אותו תיקון פעמיים מוסיף אותה לכאן לבד.", "No words yet. Undo the same fix twice and the word appears here by itself."), Foreground = Paint("#59627A"), Margin = new Thickness(0, 6, 0, 6), TextWrapping = TextWrapping.Wrap });
+        int i = 0;
         foreach (var (key, kind) in words)
         {
             var remove = new Button { Content = T("הסרה", "Remove") };
             remove.Click += (_, _) => { learned.Forget(key); ShowWords(); };
-            WordList.Children.Add(Row($"{Isolate(_app.Describe(key))}   ({kind})", remove));
+            bool isMine = i++ >= words.Length - Math.Min(mine, ShownWords); // stored as it is meant, so there is no other reading to show
+            WordList.Children.Add(Row($"{Isolate(isMine ? key[3..] : _app.Describe(key))}   ({kind})", remove));
         }
         if (mine == 0) return;
         var forget = new Button { Content = T("הסרת כולן", "Remove them all") };

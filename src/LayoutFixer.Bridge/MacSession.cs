@@ -156,6 +156,16 @@ public sealed class MacSession
         Save();
     }
 
+    /// Learns the words of a text the user picked and returns how many were new. Any thread.
+    public int Learn(string text) => MyWords.Learn(text, _map, _detector, _settings.Learned).Count;
+
+    public int MyWordCount
+    {
+        get { lock (_settings.Learned.SyncRoot) return _settings.Learned.MyWords.Count; }
+    }
+
+    public void ForgetMyWords() => _settings.Learned.ForgetMyWords();
+
     /// Waits for a save that is still running. Call before quitting.
     public void Flush()
     {

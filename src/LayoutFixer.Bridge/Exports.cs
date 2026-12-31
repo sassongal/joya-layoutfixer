@@ -106,6 +106,19 @@ internal static unsafe class Exports
         return index < recent.Count ? Copy($"{recent[index].Before} → {recent[index].After}", text, capacity) : 0;
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "joya_learn", CallConvs = [typeof(CallConvCdecl)])]
+    private static int Learn(char* text, int length)
+    {
+        string value = new(text, 0, length);
+        return Ask(s => s.Learn(value), 0);
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "joya_my_words", CallConvs = [typeof(CallConvCdecl)])]
+    private static int MyWordCount() => Ask(s => s.MyWordCount, 0);
+
+    [UnmanagedCallersOnly(EntryPoint = "joya_forget_my_words", CallConvs = [typeof(CallConvCdecl)])]
+    private static void ForgetMyWords() => Do(s => s.ForgetMyWords());
+
     [UnmanagedCallersOnly(EntryPoint = "joya_password_prompt", CallConvs = [typeof(CallConvCdecl)])]
     private static int IsPasswordPrompt(char* line, int length) => PasswordPrompt.Matches(new string(line, 0, length)) ? 1 : 0;
 

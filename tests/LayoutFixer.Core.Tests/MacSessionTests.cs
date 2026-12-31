@@ -168,6 +168,18 @@ public sealed class MacSessionTests : IDisposable
         Assert.Equal((4, "שלום", true), (_mac.Edit!.Backspaces, _mac.Edit.Text, _mac.Edit.CapsOff));
     }
 
+    [Fact]
+    public void Words_of_a_text_are_learned_saved_and_forgotten()
+    {
+        Assert.Equal(1, _mac.Learn("גרבלונק הגיע. גם גרבלונק"));
+        _mac.Flush();
+        var again = Open();
+        Assert.Equal(1, again.MyWordCount);
+        again.ForgetMyWords();
+        Assert.Equal(0, again.MyWordCount);
+        again.Flush();
+    }
+
     [Theory]
     [InlineData(LeftArrow, MacModifiers.None)]
     [InlineData(V, MacModifiers.Command)]
