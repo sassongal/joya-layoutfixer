@@ -76,6 +76,8 @@ internal static class Win32
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
     public const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterApplicationRestart(string? arguments, uint flags);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint threadId);

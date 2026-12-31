@@ -13,23 +13,31 @@ var detector = new Detector(map, Words(Lang.En, "en_50k.txt"), Words(Lang.He, "h
 new Settings().ConfigureDetector(detector);
 
 bool show = args.Contains("--show");
+int hints = 0;
 foreach (var file in args.Where(a => a.StartsWith("--learn=")))
     Console.WriteLine($"learned {MyWords.Learn(File.ReadAllText(file["--learn=".Length..]), map, detector, learned).Count} words");
 var texts = args.Where(a => !a.StartsWith("--")).Select(file => (Name: Path.GetFileNameWithoutExtension(file), Lines: Read(file))).ToList();
 var others = texts.SelectMany(t => t.Lines).ToLookup(line => TextLanguage.Guess(line));
 
-Console.WriteLine($"{"text",-16}{"words",9}{"wrong fixes",13}{"per 100k",10}{"missed",9}{"% missed",10}{"after switch",14}{"% missed",10}{"alone",9}{"% missed",10}{"in a chat",11}{"% missed",10}{"wrong",7}");
+Console.WriteLine($"{"text",-16}{"words",9}{"wrong fixes",13}{"per 100k",10}{"missed",9}{"% missed",10}{"after switch",14}{"% missed",10}{"alone",9}{"% missed",10}{"in a chat",11}{"% missed",10}{"wrong",7}{"asked in vain",15}{"offered",9}");
 foreach (var (name, lines) in texts)
 {
-    int words = 0, wrong = 0, missed = 0, switchWords = 0, switchMissed = 0, alone = 0, chat = 0, chatWrong = 0;
+    int words = 0, wrong = 0, missed = 0, switchWords = 0, switchMissed = 0, alone = 0, chat = 0, chatWrong = 0, vain = 0, offered = 0;
     for (int i = 0; i < lines.Count; i++)
     {
         var lang = TextLanguage.Guess(lines[i]);
         var line = lines[i];
         words += line.Length == 0 ? 0 : line.Split(' ').Length;
+        hints = 0;
         wrong += Differences(line, Type([(line, lang)], lang), "changed");             // on the right layout: nothing may change
+        vain += hints;                                                                 // and nothing should be asked
         missed += Differences(line, Type([(line, lang)], lang.Other()), "missed");     // on the wrong layout: everything must
-        foreach (var word in line.Split(' ')) alone += Type([(word, lang)], lang.Other()) == word ? 0 : 1; // a message of one word
+        foreach (var word in line.Split(' ')) 
+        {
+            hints = 0;
+            alone += Type([(word, lang)], lang.Other()) == word ? 0 : 1; // a message of one word
+            offered += hints;                                            // not fixed, but the bubble offers it
+        }
         // The same in an app where this language was written before, coming from another app. And the opposite: for once the writer
         // means the language of the keyboard there.
         foreach (var word in line.Split(' '))
@@ -44,7 +52,7 @@ foreach (var (name, lines) in texts)
         switchWords += after.Split(' ').Length;
         switchMissed += Differences(before + " " + after, Type([(before, lang.Other()), (after, lang)], lang.Other()), "after switch");
     }
-    Console.WriteLine($"{name,-16}{words,9}{wrong,13}{wrong * 100_000.0 / words,10:0.0}{missed,9}{missed * 100.0 / words,10:0.00}{switchMissed,14}{switchMissed * 100.0 / Math.Max(1, switchWords),10:0.00}{alone,9}{alone * 100.0 / words,10:0.00}{chat,11}{chat * 100.0 / words,10:0.00}{chatWrong,7}");
+    Console.WriteLine($"{name,-16}{words,9}{wrong,13}{wrong * 100_000.0 / words,10:0.0}{missed,9}{missed * 100.0 / words,10:0.00}{switchMissed,14}{switchMissed * 100.0 / Math.Max(1, switchWords),10:0.00}{alone,9}{alone * 100.0 / words,10:0.00}{chat,11}{chat * 100.0 / words,10:0.00}{chatWrong,7}{vain,15}{offered,9}");
 }
 
 int Differences(string expected, string screen, string what)
@@ -81,7 +89,9 @@ string Type((string Text, Lang Lang)[] parts, Lang active, Lang? habit = null)
                 session.OnKey(new KeyInput(key.Vk, true, key.Shift, false, false, false, time += 60), context);
                 if (map.TryGetChar(active, key, out char c)) screen.Append(c);
             }
-            if (session.OnKey(new KeyInput(Vk.Space, true, false, false, false, false, time += 60), context).Command is { } fix)
+            var result = session.OnKey(new KeyInput(Vk.Space, true, false, false, false, false, time += 60), context);
+            if (result.Hint is not null) hints++;
+            if (result.Command is { } fix)
             {
                 screen.Length -= fix.Backspaces;
                 screen.Append(fix.Text);

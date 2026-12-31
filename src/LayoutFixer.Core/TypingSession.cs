@@ -44,6 +44,10 @@ public readonly record struct KeyResult(KeyAction Action, ReplaceCommand? Comman
 
     /// The user just corrected a missed word without our help. Apply with <see cref="TypingSession.ApplyLearning(LearnAction?)"/>, off the hook thread.
     public LearnAction? Learned { get; init; }
+
+    /// What the word before the caret would be on the other layout, when both readings are likely and nothing shows which was meant.
+    /// The manual hotkey turns the word into this.
+    public string? Hint { get; init; }
 }
 
 /// Turns key events into decisions. Pure logic: the app executes the commands. Thread-safe (one lock, microseconds).
@@ -65,6 +69,10 @@ public sealed class TypingSession
     // What was written in an app before says something about the first word of a new message there.
     private const double HabitLean = 2;          // as much as one unclear word that leans the other way
     private const double HabitWords = 3, MostHabit = 6;
+
+    /// What the word and what came before it must show together before the other reading is offered. Lower, and people who type
+    /// on the right layout are asked about "גם" and "עם" all the time.
+    private const double HintEvidence = 2;
 
     /// How long after deleting a word typing the same keys on the other layout still counts as correcting it.
     private const long RetypeMs = 20_000;
@@ -324,6 +332,7 @@ public sealed class TypingSession
         var word = _current;
         _current = new WordRecord();
         ReplaceCommand? command = null;
+        string? hint = null;
         // word.Lang != CurrentLang: the user switched layout by hand and took control.
         bool waiting = ctx.Waiting && !ctx.AutoFixAllowed && !ctx.Careful;
         if (!word.MidWordFixed && !word.NoAutoFix && (ctx.AutoFixAllowed || waiting) && (isSpace || !ctx.Careful) && k.TimeMs >= _pasteGuardUntil
@@ -338,6 +347,8 @@ public sealed class TypingSession
             }
             if (word.Verdict.Fix || !(word.Verdict.Neutral || word.Verdict.CapsOff)) _lean = word.Verdict.Fix ? -MostAgainstFix : NextLean(lean, word.Verdict.Evidence);
             if (word.Verdict.Fix) command = BuildAutoFix(word, undoable: isSpace);
+            else if (isSpace && !waiting && !ctx.Careful && !_layoutChosen && lean >= 0
+                && word.Verdict is { Borderline: true, Neutral: false, CapsOff: false } && word.Verdict.Evidence + lean >= HintEvidence) hint = TokenFilter.Core(word.Verdict.Replacement);
         }
         else if (word.MidWordFixed && isSpace && !word.NoAutoFix)
         {
@@ -360,7 +371,7 @@ public sealed class TypingSession
             _lastManualTarget = null;
             _lean = null;
         }
-        return command is null ? KeyResult.PassThrough with { Learned = learned } : KeyResult.Blocked(command);
+        return command is null ? KeyResult.PassThrough with { Learned = learned, Hint = hint } : KeyResult.Blocked(command);
     }
 
     /// What the next word should expect, after a word that said <paramref name="evidence"/>.

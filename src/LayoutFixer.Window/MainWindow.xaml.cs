@@ -29,6 +29,7 @@ public partial class MainWindow : System.Windows.Window
         VersionText.Text = T("גרסה ", "Version ") + app.Version;
         var s = app.Settings;
         MidWord.IsChecked = s.MidWordFix;
+        Hints.IsChecked = s.ShowHints;
         Sensitivity.SelectedIndex = s.AutoFixMargin > 1.5 ? 0 : s.AutoFixMargin < 0 ? 2 : 1;
         HotkeyBox.SelectedIndex = s.Hotkey == ManualHotkey.Pause ? 1 : 0;
         LanguageBox.SelectedIndex = s.Language switch { "he" => 1, "en" => 2, _ => 0 };
@@ -108,6 +109,7 @@ public partial class MainWindow : System.Windows.Window
         var s = _app.Settings;
         s.AutoFixEnabled = AutoFix.IsChecked == true;
         s.MidWordFix = MidWord.IsChecked == true;
+        s.ShowHints = Hints.IsChecked == true;
         s.AutoFixMargin = Margins[Sensitivity.SelectedIndex];
         s.Hotkey = HotkeyBox.SelectedIndex == 1 ? ManualHotkey.Pause : ManualHotkey.DoubleShift;
         _app.Apply();

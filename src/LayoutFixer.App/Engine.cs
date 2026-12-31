@@ -93,6 +93,7 @@ internal sealed class Engine : IDisposable
 
     // worker thread only (and Dispose after the worker stopped)
     private PendingRestore? _pendingRestore;
+    private readonly HintBubble _hint = new();
 
     private bool _disposed;
 
@@ -123,6 +124,7 @@ internal sealed class Engine : IDisposable
         _guard.SetExcluded(settings.ExcludedProcesses);
         _guard.SetCareful(settings.CarefulProcesses);
         _guard.FocusChanged += _session.Reset;
+        _guard.FocusChanged += _hint.Hide;
         _keyboard = new KeyboardHook(OnKey);
         _mouse = new MouseHook(OnMouseDown);
         settings.Learned.Changed += SaveSettings;
@@ -166,6 +168,7 @@ internal sealed class Engine : IDisposable
     {
         WarmUp();
         _worker.Start();
+        _hint.Start();
         _watchdog.Change(WatchdogPeriodMs, WatchdogPeriodMs);
         _keyboard.Install();
         _mouse.Install();
@@ -268,6 +271,7 @@ internal sealed class Engine : IDisposable
         _disposed = true;
         _keyboard.Dispose();
         _mouse.Dispose();
+        _hint.Dispose();
         _guard.Dispose();
         _watchdog.Dispose();
         _jobs.CompleteAdding();
@@ -431,6 +435,7 @@ internal sealed class Engine : IDisposable
     {
         Interlocked.Increment(ref _clicks);
         _session.Reset();
+        _hint.Hide();
         if (!_gate.IsHolding) return false;
         bool reinject = InputSender.CanReinject(down) && !TargetRefusesInput(down);
         bool sent = false;
@@ -509,6 +514,7 @@ internal sealed class Engine : IDisposable
 
     private bool Decide(RawKey key, int mods, long time, long now)
     {
+        if (key.IsDown && !Vk.IsModifier(key.Vk)) _hint.Hide();
         if (_guard.IsPassword)
         {
             _session.Reset();
@@ -538,8 +544,11 @@ internal sealed class Engine : IDisposable
         NoteDecisionTime(started);
 
         if (result.Learned is { } learned) Post(() => _session.ApplyLearning(learned));
+        if (result.Hint is { } other && _settings.ShowHints)
+            _hint.Show(other, _settings.Hotkey == ManualHotkey.Pause ? "Pause" : UiText.T("Shift פעמיים", "Shift twice"));
         if (result.ManualRequested)
         {
+            _hint.Hide();
             if (paused) Log.Info("manual conversion ignored: the worker is stuck or held keys are being released");
             else if (_guard.ManualAllowed) Schedule(target => RunManual(target, learn), blocked: null);
         }

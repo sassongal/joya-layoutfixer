@@ -16,7 +16,7 @@ internal sealed class ContextGuard : IDisposable
     /// Ordered by precedence: for one focus, a later probe can only raise the answer (Unknown → No → Yes).
     private enum Protection { Unknown, No, Yes }
 
-    private sealed record ProcessSnapshot(string Name, bool Elevated);
+    private sealed record ProcessSnapshot(string Name, bool Elevated, string Path = "");
     private sealed record PasswordSnapshot(int Sequence, Protection State);
     private readonly record struct ProbeRequest(int Sequence, IntPtr Hwnd, int IdObject, int IdChild, bool FromEvent, int Attempt);
 
@@ -41,6 +41,8 @@ internal sealed class ContextGuard : IDisposable
     private readonly ConcurrentDictionary<string, byte> _seen = new(StringComparer.OrdinalIgnoreCase);
     private volatile bool _eventsBroken;
     private volatile bool _fullScreenGame;
+    private volatile FrozenSet<string> _games = FrozenSet<string>.Empty; // full paths; filled by the probe thread
+    private long _gamesReadAt = long.MinValue / 2; // probe thread only
     private int _focusSequence;
     private int _probeCount, _unknownAnswers, _unknownFields;
     private (IntPtr Hwnd, int IdObject, int IdChild) _focusedElement; // UI thread only
@@ -83,7 +85,8 @@ internal sealed class ContextGuard : IDisposable
     public ICollection<string> SeenApps => _seen.Keys;
 
     /// Shell reports an exclusive full-screen Direct3D app (QUNS_RUNNING_D3D_FULL_SCREEN), read at each focus and
-    /// foreground event. Borderless-window games do not report this.
+    /// foreground event. A game in a borderless window does not report itself, so a program that Windows lists as a game counts
+    /// too while it covers the whole screen.
     public bool IsFullScreenGame => _fullScreenGame;
 
     /// The foreground app is a remote desktop or VM client: the manual hotkey never uses the clipboard there.
@@ -279,8 +282,9 @@ internal sealed class ContextGuard : IDisposable
     private void UpdateProcess(uint pid)
     {
         _processId = pid;
-        var (name, elevated) = InspectProcess(pid);
-        _process = new ProcessSnapshot(name, elevated && !SelfElevated);
+        var (path, elevated) = InspectProcess(pid);
+        string name = Path.GetFileName(path);
+        _process = new ProcessSnapshot(name, elevated && !SelfElevated, path);
         if (name.Length > 0) _seen.TryAdd(name, 0);
     }
 
@@ -289,7 +293,8 @@ internal sealed class ContextGuard : IDisposable
         bool game;
         try
         {
-            game = Win32.SHQueryUserNotificationState(out int state) == 0 && state == Win32.QUNS_RUNNING_D3D_FULL_SCREEN;
+            game = Win32.SHQueryUserNotificationState(out int state) == 0 && state == Win32.QUNS_RUNNING_D3D_FULL_SCREEN
+                || _games.Contains(_process.Path) && CoversScreen(Win32.GetForegroundWindow());
         }
         catch (Exception)
         {
@@ -319,6 +324,11 @@ internal sealed class ContextGuard : IDisposable
         {
             try
             {
+                if (Environment.TickCount64 - _gamesReadAt > 60_000)
+                {
+                    _gamesReadAt = Environment.TickCount64;
+                    _games = ReadGames();
+                }
                 if (request.Sequence != Volatile.Read(ref _focusSequence)) continue; // focus moved on: skip
                 var result = request.FromEvent
                     ? ProbeEvent(request.Hwnd, request.IdObject, request.IdChild)
@@ -443,7 +453,29 @@ internal sealed class ContextGuard : IDisposable
     }
 
     /// Process file name and whether it runs elevated. Unreadable processes count as elevated (we cannot type into them).
-    private static (string Name, bool Elevated) InspectProcess(uint pid)
+    /// The programs that Windows itself recognised as games (its Game Bar keeps this list).
+    private static FrozenSet<string> ReadGames()
+    {
+        var games = new List<string>();
+        try
+        {
+            using var list = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children");
+            foreach (string id in list?.GetSubKeyNames() ?? [])
+            {
+                using var game = list!.OpenSubKey(id);
+                if (game?.GetValue("MatchedExeFullPath") is string path) games.Add(path);
+            }
+        }
+        catch (Exception ex) { Log.Error(ex, "list of games"); }
+        return games.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// Covers its whole monitor, the taskbar too. A maximised window does not.
+    private static bool CoversScreen(IntPtr window) =>
+        Win32.GetWindowRect(window, out var area) && Screen.FromHandle(window).Bounds is var screen
+        && area.left <= screen.Left && area.top <= screen.Top && area.right >= screen.Right && area.bottom >= screen.Bottom;
+
+    private static (string Path, bool Elevated) InspectProcess(uint pid)
     {
         IntPtr process = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (process == IntPtr.Zero) return ("", true);
@@ -451,14 +483,14 @@ internal sealed class ContextGuard : IDisposable
         {
             var buffer = new StringBuilder(1024);
             int size = buffer.Capacity;
-            string name = Win32.QueryFullProcessImageName(process, 0, buffer, ref size) ? Path.GetFileName(buffer.ToString()) : "";
+            string path = Win32.QueryFullProcessImageName(process, 0, buffer, ref size) ? buffer.ToString() : "";
             bool elevated = true;
             if (Win32.OpenProcessToken(process, Win32.TOKEN_QUERY, out var token))
             {
                 try { elevated = Win32.GetTokenInformation(token, Win32.TokenElevation, out int value, 4, out _) && value != 0; }
                 finally { Win32.CloseHandle(token); }
             }
-            return (name, elevated);
+            return (path, elevated);
         }
         finally
         {

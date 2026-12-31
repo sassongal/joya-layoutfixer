@@ -9,6 +9,8 @@ public class LearnFromUseTests
     private readonly TypingSession _session;
     private Lang _lang = Lang.En;
     private string _screen = "", _app = "chat";
+    private string? _hint;
+    private bool _careful;
     private bool _allowed = true, _waiting, _learning = true;
     private long _time;
 
@@ -35,8 +37,9 @@ public class LearnFromUseTests
             }
             var key = c switch { ' ' => new KeyStroke(Vk.Space, false), '\b' => new(Vk.Back, false), '\n' => new(Vk.Enter, false), _ => Map.ToKeys(c.ToString(), Lang.En)[0] };
             var result = _session.OnKey(new KeyInput(key.Vk, true, key.Shift, false, false, false, _time += 60),
-                new TypingContext(_lang, _allowed, false, _learning, Waiting: _waiting, App: _app));
+                new TypingContext(_lang, _allowed, false, _learning, _careful, Waiting: _waiting, App: _app));
             _session.ApplyLearning(result.Learned);
+            _hint = result.Hint;
             if (result.Command is { } fix)
             {
                 Assert.EndsWith(fix.Before + (_screen.EndsWith(' ') ? " " : ""), _screen);
@@ -178,6 +181,37 @@ public class LearnFromUseTests
         _app = app;
         _session.Reset();
         _screen = "";
+    }
+
+    [Theory]
+    [InlineData("thi ", Lang.En, "אין")]
+    [InlineData("re ", Lang.En, "רק")]
+    [InlineData("so ", Lang.He, "so")]
+    [InlineData("hello ", Lang.En, null)]
+    [InlineData("do ", Lang.En, null)]        // "גם" is as likely, but asking about every "do" would only annoy
+    [InlineData("the thi ", Lang.En, null)]   // in an English sentence it is a slip
+    [InlineData("akuo ", Lang.En, null)]      // fixed, nothing to ask
+    [InlineData("thi", Lang.En, null)]        // still being typed
+    public void An_unclear_word_is_offered(string keys, Lang layout, string? expected)
+    {
+        _lang = layout;
+        Press(keys);
+        Assert.Equal(expected, _hint);
+    }
+
+    [Fact]
+    public void Nothing_is_offered_in_a_terminal_or_while_the_field_is_unknown_or_after_the_user_switched()
+    {
+        _careful = true;
+        Press("thi ");
+        Assert.Null(_hint);
+        (_careful, _app) = (false, "other");
+        Wait();
+        Press("\nthi ");
+        Assert.Null(_hint);
+        Answer(password: false);
+        Press("\n||thi ");
+        Assert.Null(_hint);
     }
 
     [Theory]

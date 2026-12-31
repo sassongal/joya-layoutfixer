@@ -59,6 +59,9 @@ public sealed class Settings
     /// Of the app's own text: "he", "en", or "" for the language of the computer.
     public string Language { get; set; } = "";
 
+    /// Offer the other reading in a small bubble when it is not clear which one was meant.
+    public bool ShowHints { get; set; } = true;
+
     /// Copies the fields the user owns (everything except Learned, AutoFixEnabled, MidWordFix and StartWithWindows,
     /// which the app changes from its menu and from typing) from <paramref name="edited"/>.
     public void CopyUserFieldsFrom(Settings edited)

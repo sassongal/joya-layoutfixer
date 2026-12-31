@@ -9,6 +9,10 @@ internal static class Program
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern short VkKeyScanEx(char c, IntPtr hkl);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string? type, string title);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Bounds rect);
+    private struct Bounds { public int Left, Top, Right, Bottom; }
 
     [STAThread]
     private static void Main(string[] args)
@@ -38,6 +42,7 @@ internal static class Program
 
         var report = new StringBuilder();
         int passed = 0;
+        await Offer(); // first, while the app has seen no language in this window
         foreach (var (text, start) in cases) await Run(box, text, text, start);
         password.Focus();
         await Task.Delay(900);
@@ -50,7 +55,8 @@ internal static class Program
             await Run(box, text, text, start);
             if (Control.IsKeyLocked(Keys.CapsLock)) { report.AppendLine("FAIL  Caps Lock is still on"); Tap(0x14, false); }
         }
-        report.AppendLine($"{passed} of {cases.Length + 4}");
+        await Run(box, "שלום מה קורה", "שלום מה קורה", en, focusAgain: true);
+        report.AppendLine($"{passed} of {cases.Length + 6}");
         foreach (var app in args.Skip(1))
         {
             File.WriteAllText(args[0], report.ToString(), Encoding.UTF8);
@@ -61,12 +67,38 @@ internal static class Program
         InputLanguage.CurrentInputLanguage = en;
         form.Close();
 
-        async Task Run(TextBox field, string text, string expected, InputLanguage start)
+        // "thi" may be a slip in English or "אין": the app does not decide, it offers. Two Shift taps accept.
+        async Task Offer()
+        {
+            InputLanguage.CurrentInputLanguage = en;
+            await Task.Delay(300);
+            foreach (char c in "thi ") { Tap(VkKeyScanEx(c, en.Handle) & 0xFF, false); await Task.Delay(45); }
+            await Task.Delay(900);
+            var bubble = FindWindow(null, "Joya-layoutfixer hint");
+            GetWindowRect(bubble, out var area);
+            var line = box.RectangleToScreen(box.ClientRectangle);
+            bool shown = IsWindowVisible(bubble), near = area.Top >= line.Top && area.Top < line.Bottom + 60 && area.Right > line.Left && area.Left < line.Right;
+            using (var picture = new Bitmap(form.Width, form.Height + 60))
+            using (var g = Graphics.FromImage(picture))
+            {
+                g.CopyFromScreen(form.Location, Point.Empty, picture.Size);
+                picture.Save(Path.ChangeExtension(args[0], ".png"));
+            }
+            for (int i = 0; i < 2; i++) { Tap(0xA0, false); await Task.Delay(80); }
+            await Task.Delay(500);
+            bool ok = shown && near && GetForegroundWindow() == form.Handle && box.Text == "אין " && !IsWindowVisible(bubble);
+            if (ok) passed++;
+            report.AppendLine($"{(ok ? "PASS" : "FAIL")}  the bubble: shown {shown}, next to the text {near}, after two Shift taps [{box.Text}], gone {!IsWindowVisible(bubble)}");
+        }
+
+        async Task Run(TextBox field, string text, string expected, InputLanguage start, bool focusAgain = false)
         {
             field.Clear();
+            if (focusAgain) password.Focus();
             Tap(0x25, false); // an arrow key: LayoutFixer forgets the previous sentence, as after a click
             InputLanguage.CurrentInputLanguage = start;
             await Task.Delay(300);
+            if (focusAgain) field.Focus(); // and typing starts at once, before anything can know which field this is
             var typed = text[0] >= 'א' ? he : en;
             foreach (char c in text + " ")
             {

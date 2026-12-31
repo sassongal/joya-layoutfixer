@@ -1,4 +1,5 @@
 using System.Text;
+using LayoutFixer.App.Native;
 using LayoutFixer.Core;
 
 namespace LayoutFixer.App;
@@ -20,6 +21,9 @@ internal static class Program
         using var mutex = new Mutex(true, @"Local\LayoutFixer.SingleInstance", out bool firstInstance);
         if (!firstInstance) return;
 
+        // After a crash Windows starts the app again by itself (once it ran for a minute, so a crash at startup does not repeat).
+        const uint notAfterUpdateOrReboot = 4 | 8;
+        Win32.RegisterApplicationRestart(null, notAfterUpdateOrReboot);
         ApplicationConfiguration.Initialize();
         try
         {
@@ -29,6 +33,12 @@ internal static class Program
             string oldSettings = Path.Combine(roaming, "LayoutFixer", "settings.json"), newSettings = Path.Combine(folder, "settings.json");
             if (!File.Exists(newSettings) && File.Exists(oldSettings)) File.Copy(oldSettings, newSettings); // the name before 2.1
             Log.FilePath = Path.Combine(folder, "log.txt");
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                if (e.ExceptionObject is Exception ex) Log.Error(ex, "crash");
+                Log.Flush();
+            };
+            Microsoft.Win32.SystemEvents.SessionEnding += (_, e) => Log.Info($"Windows is closing the app: {e.Reason}");
             bool firstRun = !File.Exists(newSettings);
             var store = new SettingsStore(Path.Combine(folder, "settings.json"));
             var settings = store.Load();
@@ -62,6 +72,7 @@ internal static class Program
         }
         finally
         {
+            Log.Info("closed");
             Log.Flush();
         }
     }

@@ -110,6 +110,7 @@
         </StackPanel></Border>
         <Border Style="{StaticResource Card}"><StackPanel>
           <CheckBox x:Name="StartupBox" Style="{StaticResource Switch}" Content="{l:T 'הפעלה עם Windows', 'Start with Windows'}" Click="StartupChanged"/>
+          <CheckBox x:Name="Hints" Style="{StaticResource Switch}" Content="{l:T 'הצעה ליד הסמן כשלא ברור לאיזו מילה התכוונתי', 'Offer the other word next to the cursor when it is not clear'}" Click="SettingChanged"/>
           <CheckBox x:Name="MidWord" Style="{StaticResource Switch}" Content="{l:T 'תיקון באמצע מילה (ניסיוני)', 'Fix in the middle of a word (experimental)'}" Click="SettingChanged"/>
         </StackPanel></Border>
         <TextBlock Style="{StaticResource Note}" Text="{l:T 'הכול קורה במחשב הזה. שום מילה לא נשלחת לשום מקום.', 'Everything happens on this computer. No word is ever sent anywhere.'}"/>
