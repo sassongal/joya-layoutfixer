@@ -1,4 +1,5 @@
 // The same check inside real programs: Windows Terminal, Cursor and Chrome. Each opens its own new window and closes it.
+// Names: terminal, console, cursor, browser, addressbar, and editor:<kind> for the kinds in tests/editors.html.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -53,9 +54,12 @@ internal static class OtherApps
             Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\cursor\Cursor.exe"), $"--new-window \"{output}\"") { UseShellExecute = true });
         else
         {
-            string page = Path.Combine(folder, "page.html");
-            File.WriteAllText(page, $"<!doctype html><meta charset=utf-8><title>{marker}</title><textarea id=t autofocus oninput=\"document.title='{marker}|'+t.value\"></textarea><script>onfocus=()=>t.focus()</script>");
-            Process.Start(new ProcessStartInfo("chrome.exe", $"--new-window \"{new Uri(page)}\"") { UseShellExecute = true });
+            string page = Path.Combine(folder, "page.html"), address = new Uri(page).ToString();
+            if (which.StartsWith("editor:"))
+                File.WriteAllText(page, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "editors.html")).Replace("KIND", which[7..]).Replace("MARKER", marker));
+            else File.WriteAllText(page, $"<!doctype html><meta charset=utf-8><title>{marker}</title><textarea id=t autofocus oninput=\"document.title='{marker}|'+t.value\"></textarea><script>onfocus=()=>t.focus()</script>");
+            // a profile of its own: no history, no extensions, nothing of the person whose computer this is
+            Process.Start(new ProcessStartInfo("chrome.exe", $"--no-first-run --no-default-browser-check --user-data-dir=\"{folder}\\chrome\" --new-window \"{address}\"") { UseShellExecute = true });
         }
 
         IntPtr window = IntPtr.Zero;
@@ -73,7 +77,8 @@ internal static class OtherApps
         }
         await Task.Delay(which == "cursor" ? 6000 : 2500);
 
-        var cases = which == "browser" ? TextCases : CodeCases;
+        if (which == "addressbar") { await AddressBar(); PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); return; }
+        var cases = inTerminal || which == "cursor" ? CodeCases : TextCases;
         var got = new List<string>();
         foreach (var test in cases)
         {
@@ -84,7 +89,7 @@ internal static class OtherApps
             if (!await Type(test.Keys)) { report.AppendLine($"STOP  {which}: the window lost focus"); break; }
             await Task.Delay(500);
             if (inTerminal) tap(0x0D, false);
-            else if (which == "browser") { string title = Title(); int bar = title.IndexOf('|'); got.Add(bar < 0 ? title : title[(bar + 1)..].Split(" - Google Chrome")[0]); }
+            else if (which != "cursor") { string title = Title(); int bar = title.IndexOf('|'); got.Add(bar < 0 ? title : title[(bar + 1)..].Split(" - Google Chrome")[0]); }
             else { Chord(0x53); await Task.Delay(900); got.Add(File.ReadAllText(output)); }
             await Task.Delay(300);
         }
@@ -101,6 +106,47 @@ internal static class OtherApps
         if (inTerminal) Report("hidden passphrase with spaces", "akuo nv akunl", got.Count > cases.Length ? got[cases.Length] : "(nothing)");
         if (Title().Contains(marker)) PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE, only our own window
         await Task.Delay(1000);
+
+        // The address bar completes what is typed from the history and selects the rest, so the first Backspace of a fix deletes the
+        // selection instead of a letter.
+        async Task AddressBar()
+        {
+            var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            server.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    using var client = await server.AcceptTcpClientAsync();
+                    await client.GetStream().ReadAsync(new byte[4096]);
+                    await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {marker.Length + 15}\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<title>{marker}</title>"));
+                }
+            });
+            PostMessage(window, 0x50, IntPtr.Zero, en);
+            for (int i = 0; i < 2; i++) // visited by typing, or it is not completed
+            {
+                Chord(0x4C); await Task.Delay(300);
+                await Type($"akuo.localhost:{((System.Net.IPEndPoint)server.LocalEndpoint).Port}/"); tap(0x0D, false);
+                await Task.Delay(2500);
+            }
+            string completed = await Bar("akuo");
+            report.AppendLine($"note  the address bar completes [akuo] to [{completed}]");
+            Report("a word it completes", "שלום", await Bar("akuo "));
+            Report("a sentence", "שלום מה שלומך", await Bar("akuo nv akunl "));
+            Report("English", "weather in haifa", await Bar("weather in haifa "));
+            server.Stop();
+        }
+
+        async Task<string> Bar(string keys)
+        {
+            tap(0x1B, false); await Task.Delay(200);
+            PostMessage(window, 0x50, IntPtr.Zero, en); await Task.Delay(400);
+            Chord(0x4C); await Task.Delay(500);
+            await Type(keys); await Task.Delay(500);
+            Clipboard.Clear();
+            Chord(0x41); await Task.Delay(100); Chord(0x43); await Task.Delay(300);
+            return Clipboard.GetText();
+        }
 
         void Report(string what, string expected, string text) =>
             report.AppendLine($"{(text.TrimEnd() == expected.TrimEnd() ? "PASS" : "FAIL")}  {which}, {what}: expected [{expected.TrimEnd()}] got [{text.TrimEnd()}]");

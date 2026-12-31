@@ -1,4 +1,4 @@
-// The same check inside real programs: Terminal, Safari and Chrome.
+// The same check inside real programs: Terminal, Safari and Chrome, and in them the editors that real sites use (tests/editors.html).
 import AppKit
 import Carbon
 
@@ -46,6 +46,10 @@ final class OtherApps {
         for (index, line) in lines.enumerated() { check("Terminal: \(line.0)", index < typed.count ? typed[index] : "(nothing)", line.3) }
     }
 
+    private let sentences = [("Hebrew sentence", "akuo nv akunl ", false, "שלום מה שלומך"),
+                             ("English sentence", "the meeting is tomorrow ", true, "the meeting is tomorrow"),
+                             ("correct English", "this was typed correctly ", false, "this was typed correctly")]
+
     private func browser(_ app: String, _ id: String, _ arguments: [String]) {
         let marker = "\(id)|" // so that a page left open in another browser is not mistaken for this one
         let page = folder.appendingPathComponent("\(id).html")
@@ -62,9 +66,7 @@ final class OtherApps {
         guard title().contains(marker) else { return report(app, nil, "its window did not come to the front") }
         Thread.sleep(forTimeInterval: 2)
 
-        for (name, keys, startHebrew, expected) in [("Hebrew sentence", "akuo nv akunl ", false, "שלום מה שלומך"),
-                                                    ("English sentence", "the meeting is tomorrow ", true, "the meeting is tomorrow"),
-                                                    ("correct English", "this was typed correctly ", false, "this was typed correctly")] {
+        for (name, keys, startHebrew, expected) in sentences {
             type(keys, startHebrew)
             check("\(app): \(name)", typed(), expected)
             for _ in 0..<40 { press(51, 6) } // empty the field
@@ -72,6 +74,21 @@ final class OtherApps {
         press(48, 40) // Tab, to the password field
         type("akuo nv akunl ", false)
         check("\(app): a password field is left alone", typed(), "akuo nv akunl")
+
+        guard CommandLine.arguments.count > 2, let editors = try? String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8) else { return }
+        for kind in ["plain", "lexical", "prosemirror", "quill", "hidden"] {
+            let marker = "\(id)-\(kind)", page = folder.appendingPathComponent("\(marker).html")
+            try! editors.replacingOccurrences(of: "KIND", with: kind).replacingOccurrences(of: "MARKER", with: marker).write(to: page, atomically: true, encoding: .utf8)
+            open(app, [page.path], [])
+            for _ in 0..<20 where !title().contains(marker) { Thread.sleep(forTimeInterval: 1) }
+            guard title().contains(marker) else { report("\(app), \(kind) editor", nil, "the page did not load"); continue }
+            Thread.sleep(forTimeInterval: 1.5)
+            for (name, keys, startHebrew, expected) in sentences {
+                type(keys, startHebrew)
+                check("\(app), \(kind) editor: \(name)", typed(), expected)
+                for _ in 0..<40 { press(51, 6) }
+            }
+        }
     }
 
     private func typed() -> String {

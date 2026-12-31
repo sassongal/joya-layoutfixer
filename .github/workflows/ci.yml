@@ -38,11 +38,14 @@ jobs:
           Start-Process artifacts\publish\Joya-layoutfixer.exe
           Start-Sleep 12
           $test = (Get-ChildItem tests\LiveTyping\bin -Recurse -Filter LiveTyping.exe | Select-Object -First 1).FullName
-          Start-Process $test -ArgumentList "$pwd\artifacts\live.txt", console -Wait
+          Start-Process $test -ArgumentList "$pwd\artifacts\live.txt", console, browser, editor:plain, editor:lexical, editor:prosemirror, editor:quill, editor:hidden, addressbar -Wait
           $report = Get-Content artifacts\live.txt -Encoding utf8
           $report
           Get-Content "$env:APPDATA\Joya-layoutfixer\log.txt"
-          if ($report -match '^FAIL|lost focus' -or -not ($report -match '^PASS')) { exit 1 }
+          if ($report -match '^FAIL|lost focus|^SKIP' -or -not ($report -match '^PASS')) { exit 1 }
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: live-windows, path: artifacts/live.*, if-no-files-found: ignore }
 
   store-package:
     runs-on: windows-latest

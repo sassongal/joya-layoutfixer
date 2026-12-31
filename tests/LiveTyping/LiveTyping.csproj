@@ -6,4 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <Content Include="../editors.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

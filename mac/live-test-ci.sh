@@ -17,9 +17,9 @@ open /Applications/Joya-layoutfixer.app
 sleep 8
 pgrep -x JoyaLayoutfixer || { echo "the app is not running"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 1; }
 report="$PWD/artifacts/mac/live.txt"
-open /Applications/LiveTyping.app --args "$report"
+open /Applications/LiveTyping.app --args "$report" "$PWD/tests/editors.html"
 mkdir -p artifacts/mac/screens
-for i in $(seq 1 30); do
+for i in $(seq 1 45); do
   sleep 10
   screencapture -x "artifacts/mac/screens/$i.png" || true
   grep -qs ' passed$' "$report" && break

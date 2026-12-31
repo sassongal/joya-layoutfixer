@@ -1,0 +1,65 @@
+<!doctype html><meta charset=utf-8>
+<!-- The editors that chat, mail and document sites are built on. The typing test replaces KIND and MARKER and reads the text from the
+     title: "plain" is a bare editable box, Lexical is what WhatsApp Web and Facebook use, ProseMirror and Quill are in many
+     document and mail sites, "hidden" copies the way Google Docs works: a hidden box takes the keys and the page draws the text. -->
+<style>#e{border:1px solid;min-height:3em;font:20px sans-serif} [contenteditable]{min-height:2em;white-space:pre-wrap}</style>
+<div id=e></div>
+<script type=module>
+const cdn = 'https://cdn.jsdelivr.net/npm/', box = document.getElementById('e');
+const show = text => document.title = 'MARKER|' + text.replace(/\u00a0/g, ' ').replace(/[\n\u200b\ufeff]/g, '');
+const editors = {
+  plain() {
+    box.contentEditable = true;
+    box.oninput = () => show(box.textContent);
+    return box;
+  },
+  async lexical() {
+    const { createEditor, $getRoot } = await import(cdn + 'lexical@0.54.0/+esm');
+    const { registerRichText } = await import(cdn + '@lexical/rich-text@0.54.0/+esm');
+    box.contentEditable = true;
+    const editor = createEditor({ onError(e) { throw e; } });
+    editor.setRootElement(box);
+    registerRichText(editor);
+    editor.registerUpdateListener(({ editorState }) => editorState.read(() => show($getRoot().getTextContent())));
+    editor.update(() => $getRoot().selectEnd());
+    return box;
+  },
+  async prosemirror() {
+    const [{ EditorState }, { EditorView }, { schema }, { keymap }, { baseKeymap }] = await Promise.all(
+      ['prosemirror-state@1', 'prosemirror-view@1', 'prosemirror-schema-basic@1', 'prosemirror-keymap@1', 'prosemirror-commands@1'].map(m => import('https://esm.sh/' + m)));
+    const view = new EditorView(box, {
+      state: EditorState.create({ schema, plugins: [keymap(baseKeymap)] }),
+      dispatchTransaction(t) { view.updateState(view.state.apply(t)); show(view.state.doc.textContent); },
+    });
+    return view.dom;
+  },
+  async quill() {
+    const { default: Quill } = await import(cdn + 'quill@2.0.3/+esm');
+    const quill = new Quill(box);
+    quill.on('text-change', () => show(quill.getText()));
+    return quill.root;
+  },
+  hidden() {
+    const input = document.createElement('div');
+    input.contentEditable = true;
+    input.style.cssText = 'position:absolute;top:-1000px;min-height:0;height:1px;overflow:hidden';
+    document.body.append(input);
+    let text = '', all = false;
+    input.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey) { all = e.code === 'KeyA'; e.preventDefault(); return; }
+      if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+      text = all ? '' : e.key === 'Backspace' ? text.slice(0, -1) : text;
+      all = false;
+      draw();
+      e.preventDefault();
+    });
+    input.addEventListener('beforeinput', e => { if (e.data) text += e.data; all = false; draw(); e.preventDefault(); });
+    const draw = () => { box.textContent = text; show(text); };
+    return input;
+  },
+};
+const target = await editors['KIND']();
+onfocus = () => target.focus();
+target.focus();
+show('');
+</script>
