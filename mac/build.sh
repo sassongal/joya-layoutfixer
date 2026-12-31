@@ -48,5 +48,6 @@ sed -e "s/VERSION/$version/" -e 's/net.joya-tech.layoutfixer/net.joya-tech.livet
 codesign --force --sign - "$test_app"
 
 ditto -c -k --keepParent "$app" "$out/Joya-layoutfixer-mac.zip"
-lipo -archs "$app/Contents/MacOS/JoyaLayoutfixer" "$app/Contents/Frameworks/libjoyacore.dylib"
+lipo -archs "$app/Contents/MacOS/JoyaLayoutfixer"
+lipo -archs "$app/Contents/Frameworks/libjoyacore.dylib"
 du -sh "$app" | cut -f1
