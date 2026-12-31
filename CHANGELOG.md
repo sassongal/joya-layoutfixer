@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 (2026-12-31)
+
+- Hidden passwords and passphrases in Windows Terminal and the classic console are left alone, also when they contain spaces
+- One logo: a keyboard key with both letters
+- Privacy policy, and a package ready for the Microsoft Store
+
 ## 2.1.0 (2026-12-31)
 
 First public release.

@@ -10,10 +10,10 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        if (args is ["--write-icon", var iconPath, var logo]) // run after changing the drawing, then rebuild
+        if (args is ["--write-icon", var iconPath, ..]) // run after changing the drawing, then rebuild
         {
-            if (iconPath.EndsWith(".png")) File.WriteAllBytes(iconPath, TrayIcons.Png(logo, 256));
-            else TrayIcons.WriteIcon(iconPath, logo);
+            if (iconPath.EndsWith(".png")) File.WriteAllBytes(iconPath, TrayIcons.Png(args.Length > 2 ? int.Parse(args[2]) : 256));
+            else TrayIcons.WriteIcon(iconPath);
             return;
         }
 

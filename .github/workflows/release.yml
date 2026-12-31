@@ -12,8 +12,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: 10.0.x }
       - run: dotnet test tests/LayoutFixer.Core.Tests -c Release
       - name: Build one file that needs no .NET installed
@@ -32,7 +32,7 @@ jobs:
         run: |
           $app = "$env:LOCALAPPDATA\Programs\Joya-layoutfixer\Joya-layoutfixer.exe"
           Start-Process artifacts\release\Joya-layoutfixer-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
-          Start-Process $app "--write-icon $env:RUNNER_TEMP\icon.png check" -Wait
+          Start-Process $app "--write-icon $env:RUNNER_TEMP\icon.png" -Wait
           if (-not (Test-Path $env:RUNNER_TEMP\icon.png)) { throw 'the installed app does not run' }
           Start-Process (Split-Path $app | Join-Path -ChildPath unins000.exe) '/VERYSILENT' -Wait
           Start-Sleep 3
@@ -41,7 +41,7 @@ jobs:
         run: |
           Get-ChildItem artifacts\release\Joya* | Get-FileHash | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content artifacts\release\SHA256SUMS.txt
           Get-Content artifacts\release\SHA256SUMS.txt
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with: { subject-path: "artifacts/release/Joya*" }
       - name: Publish
         run: |

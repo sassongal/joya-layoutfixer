@@ -33,11 +33,12 @@ internal static class OtherApps
 
     public static async Task Run(string which, StringBuilder report, Action<int, bool> tap, IntPtr en, IntPtr he)
     {
+        bool inTerminal = which is "terminal" or "console";
         string folder = Directory.CreateTempSubdirectory("joya-live").FullName;
         string marker = "JoyaLive" + Environment.ProcessId, output = Path.Combine(folder, marker + ".txt"), script = Path.Combine(folder, "read.ps1");
         File.WriteAllText(output, "");
         AllowSetForegroundWindow(uint.MaxValue); // an already running program may bring its new window to the front
-        if (which == "terminal")
+        if (inTerminal)
         {
             File.WriteAllText(script, $$"""
                 $host.UI.RawUI.WindowTitle = '{{marker}}'
@@ -45,7 +46,8 @@ internal static class OtherApps
                 $p = Read-Host 'password' -AsSecureString
                 [IO.File]::AppendAllText('{{output}}', [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($p)) + "`n")
                 """);
-            Process.Start(new ProcessStartInfo("wt.exe", $"-w new --title {marker} --suppressApplicationTitle powershell -NoProfile -ExecutionPolicy Bypass -File \"{script}\"") { UseShellExecute = true });
+            string shell = $"powershell -NoProfile -ExecutionPolicy Bypass -File \"{script}\"";
+            Process.Start(which == "console" ? new ProcessStartInfo("conhost.exe", shell) : new ProcessStartInfo("wt.exe", $"-w new --title {marker} --suppressApplicationTitle {shell}") { UseShellExecute = true });
         }
         else if (which == "cursor")
             Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\cursor\Cursor.exe"), $"--new-window \"{output}\"") { UseShellExecute = true });
@@ -75,28 +77,28 @@ internal static class OtherApps
         var got = new List<string>();
         foreach (var test in cases)
         {
-            if (which != "terminal") { Chord(0x41); tap(0x2E, false); await Task.Delay(200); } // select all, delete
+            if (!inTerminal) { Chord(0x41); tap(0x2E, false); await Task.Delay(200); } // select all, delete
             PostMessage(window, 0x50, IntPtr.Zero, test.HebrewLayout ? he : en); // WM_INPUTLANGCHANGEREQUEST
             await Task.Delay(500);
-            if (((long)GetKeyboardLayout(GetWindowThreadProcessId(window, out _)) & 0x3FF) != (test.HebrewLayout ? 0x0D : 0x09)) report.AppendLine($"note  {which}: the layout did not change");
+            if (which != "console" && ((long)GetKeyboardLayout(GetWindowThreadProcessId(window, out _)) & 0x3FF) != (test.HebrewLayout ? 0x0D : 0x09)) report.AppendLine($"note  {which}: the layout did not change");
             if (!await Type(test.Keys)) { report.AppendLine($"STOP  {which}: the window lost focus"); break; }
             await Task.Delay(500);
-            if (which == "terminal") tap(0x0D, false);
+            if (inTerminal) tap(0x0D, false);
             else if (which == "browser") { string title = Title(); int bar = title.IndexOf('|'); got.Add(bar < 0 ? title : title[(bar + 1)..].Split(" - Google Chrome")[0]); }
             else { Chord(0x53); await Task.Delay(900); got.Add(File.ReadAllText(output)); }
             await Task.Delay(300);
         }
-        if (which == "terminal")
+        if (inTerminal)
         {
             PostMessage(window, 0x50, IntPtr.Zero, en);
             await Task.Delay(400);
-            await Type("akuo");
+            await Type("akuo nv akunl"); // a passphrase with spaces, every word of which looks like Hebrew
             tap(0x0D, false);
             await Task.Delay(900);
             got.AddRange(File.ReadAllText(output).Split('\n'));
         }
         for (int i = 0; i < cases.Length; i++) Report(cases[i].What, cases[i].Expected, i < got.Count ? got[i] : "(nothing)");
-        if (which == "terminal") Report("password prompt", "akuo", got.Count > cases.Length ? got[cases.Length] : "(nothing)");
+        if (inTerminal) Report("hidden passphrase with spaces", "akuo nv akunl", got.Count > cases.Length ? got[cases.Length] : "(nothing)");
         if (Title().Contains(marker)) PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE, only our own window
         await Task.Delay(1000);
 

@@ -21,8 +21,9 @@ internal static class Program
         public bool IsCareful => false;
         public IReadOnlyCollection<string> SeenApps => ["chrome.exe", "WindowsTerminal.exe", "WhatsApp.exe"];
         public DateTime? PausedUntil { get; set; }
-        public string Version => "2.1.0";
-        public byte[] LogoPng(string name, int size) => File.ReadAllBytes(Path.Combine(Logos, name + ".png"));
+        public string Version => "2.2.0";
+        public byte[] LogoPng(int size) => File.ReadAllBytes(Path.Combine(Logos, "logo.png"));
+        public bool FromStore => false;
         public void Apply() => Applied++;
         public void SetStartup(bool enabled) => Settings.StartWithWindows = enabled;
         public WordTest Test(string word) => new("שלום", true, false, true, false);
@@ -65,8 +66,6 @@ internal static class Program
         Check("pause", app.PausedUntil is not null);
         ((ComboBox)window.FindName("Sensitivity")).SelectedIndex = 0;
         Check("sensitivity", app.Settings.AutoFixMargin > 2);
-        Press(((Panel)window.FindName("Logos")).Children.OfType<Button>().ElementAt(1));
-        Check("logo", app.Settings.Logo == "cursor");
         pages[1].IsChecked = true;
         var row = ((Panel)window.FindName("AppList")).Children.OfType<DockPanel>().First(r => r.Children.OfType<TextBlock>().Any(t => t.Text == "WindowsTerminal"));
         row.Children.OfType<ComboBox>().First().SelectedIndex = 2;

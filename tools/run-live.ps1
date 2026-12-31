@@ -1,15 +1,15 @@
 # Builds, installs and restarts LayoutFixer, waits until the computer is idle, then runs the live typing check.
-param([int]$IdleSeconds = 20, [switch]$NoBuild, [string[]]$Apps = @("terminal", "browser"))
+param([int]$IdleSeconds = 20, [switch]$NoBuild, [string[]]$Apps = @("terminal", "console", "browser"))
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location (Split-Path $PSScriptRoot)
 if (-not $NoBuild) {
   dotnet publish src\LayoutFixer.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o artifacts\publish -v q --nologo 2>&1 | Select-String 'error' | select -First 8
   dotnet build tests\LiveTyping -c Release -v q --nologo 2>&1 | Select-String 'error' | select -First 8
-  Get-Process LayoutFixer, Joya-layoutfixer -ea 0 | Stop-Process
+  Get-Process LayoutFixer, Joya-layoutfixer -ea 0 | % { Stop-Process $_; $_.WaitForExit(5000) | Out-Null }
   Start-Sleep 1
   $target = "$env:LOCALAPPDATA\Programs\Joya-layoutfixer"
   New-Item -ItemType Directory -Force $target | Out-Null
-  Copy-Item artifacts\publish\Joya-layoutfixer.exe $target -Force
+  for ($i = 0; $i -lt 30; $i++) { try { Copy-Item artifacts\publish\Joya-layoutfixer.exe $target -Force -ea Stop; break } catch { Start-Sleep 1 } } # the old file may still be held for a moment
   Start-Process "$target\Joya-layoutfixer.exe"
   Start-Sleep 5
 }

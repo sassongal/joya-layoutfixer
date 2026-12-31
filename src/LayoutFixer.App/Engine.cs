@@ -615,6 +615,27 @@ internal sealed class Engine : IDisposable
         return !autoFix || _guard.AutoFixAllowed;
     }
 
+    /// A terminal that does not show the word just typed is asking for a password. It may need a moment to draw the last
+    /// letters, so a "no" is asked again before it counts.
+    private static bool InputIsHidden(string typed)
+    {
+        string word = typed[(typed.LastIndexOf(' ') + 1)..];
+        try
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                if (TerminalText.Shows(word) != false) return false;
+                if (attempt == 3) return true;
+                Thread.Sleep(25);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "terminal text");
+            return false;
+        }
+    }
+
     /// The blocked key is never lost: it is replayed after a successful fix when the command asks for it,
     /// and always when the fix was skipped, stopped or failed.
     private void Execute(ReplaceCommand command, RawKey blocked, Target target, long queuedAt)
@@ -636,6 +657,12 @@ internal sealed class Engine : IDisposable
             if (!SafeToInject(target, autoFix: true))
             {
                 Log.Warn("correction stopped: focus, click or field changed");
+                reset = true;
+                return;
+            }
+            if (_guard.IsCareful && command.Before is { } before && InputIsHidden(before))
+            {
+                Log.Info("correction skipped: the terminal does not show what is typed");
                 reset = true;
                 return;
             }

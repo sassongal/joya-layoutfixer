@@ -10,7 +10,7 @@
     <Company>JoyaTech</Company>
     <RootNamespace>LayoutFixer.App</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
