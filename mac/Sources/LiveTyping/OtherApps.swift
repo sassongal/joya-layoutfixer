@@ -15,9 +15,10 @@ final class OtherApps {
 
     func run() {
         try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        DispatchQueue.main.sync { NSApp.hide(nil) } // or our own window keeps the focus
         terminal()
-        browser("Safari", [])
-        browser("Google Chrome", ["--no-first-run", "--no-default-browser-check", "--user-data-dir=\(folder.path)/chrome"])
+        browser("Safari", "com.apple.Safari", [])
+        browser("Google Chrome", "com.google.Chrome", ["--no-first-run", "--no-default-browser-check", "--user-data-dir=\(folder.path)/chrome"])
     }
 
     private func terminal() {
@@ -30,7 +31,7 @@ final class OtherApps {
         """.write(to: script, atomically: true, encoding: .utf8)
         try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         open("Terminal", [script.path], [])
-        guard waitForFront("com.apple.Terminal") else { return report("Terminal", false, "did not open") }
+        guard bringToFront("com.apple.Terminal") else { return report("Terminal", false, "did not open") }
         Thread.sleep(forTimeInterval: 4)
 
         let lines: [(String, String, Bool, String)] = [
@@ -45,7 +46,7 @@ final class OtherApps {
         for (index, line) in lines.enumerated() { check("Terminal: \(line.0)", index < typed.count ? typed[index] : "(nothing)", line.3) }
     }
 
-    private func browser(_ app: String, _ arguments: [String]) {
+    private func browser(_ app: String, _ id: String, _ arguments: [String]) {
         let page = folder.appendingPathComponent("page.html")
         try! """
         <!doctype html><meta charset=utf-8><title>joya|</title>
@@ -53,6 +54,7 @@ final class OtherApps {
         <script>for (const e of [t, p]) e.oninput = () => document.title = 'joya|' + e.value + '|'; t.focus()</script>
         """.write(to: page, atomically: true, encoding: .utf8)
         open(app, [page.path], arguments)
+        _ = bringToFront(id)
         for _ in 0..<60 where !title().contains("joya|") { Thread.sleep(forTimeInterval: 0.5) }
         guard title().contains("joya|") else { return report(app, false, "the page did not open, in front: \(title())") }
         Thread.sleep(forTimeInterval: 2)
@@ -94,9 +96,14 @@ final class OtherApps {
         process.waitUntilExit()
     }
 
-    private func waitForFront(_ id: String) -> Bool {
+    private func bringToFront(_ id: String) -> Bool {
         for _ in 0..<40 {
-            if DispatchQueue.main.sync(execute: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == id }) { return true }
+            let isFront = DispatchQueue.main.sync {
+                if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == id { return true }
+                NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.activate()
+                return false
+            }
+            if isFront { return true }
             Thread.sleep(forTimeInterval: 0.5)
         }
         return false

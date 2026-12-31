@@ -18,7 +18,7 @@ let checks = [
     Check(name: "Return fixes too", startHebrew: false, keys: "akuo\n", expected: "שלום\n", secure: false, gapMs: 40),
     Check(name: "Delete undoes", startHebrew: false, keys: "akuo \u{8}", expected: "akuo ", secure: false, gapMs: 60),
     Check(name: "two Shift taps convert", startHebrew: false, keys: "zzz⇧", expected: "זזז", secure: false, gapMs: 40),
-    Check(name: "two Shift taps convert selected text", startHebrew: true, keys: "⇧", expected: "hello world", secure: false, gapMs: 40, selected: "יקךךם 'םרךג"),
+    Check(name: "two Shift taps convert selected text", startHebrew: true, keys: "⇧", expected: "hello world", secure: false, gapMs: 40, selected: "יקךךם ׳םרךג"),
     Check(name: "a password field is left alone", startHebrew: false, keys: "akuo nv ", expected: "akuo nv ", secure: true, gapMs: 40),
 ]
 

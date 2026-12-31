@@ -1,6 +1,6 @@
 name: Mac
 on:
-  push: { branches: [main, mac-app] }
+  push: { branches: [main] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: read }
