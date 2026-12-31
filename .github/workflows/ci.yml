@@ -15,6 +15,28 @@ jobs:
       - run: dotnet build src/LayoutFixer.App -c Release
       - run: dotnet test tests/LayoutFixer.Core.Tests -c Release
 
+  types-into-a-real-window:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet publish src/LayoutFixer.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o artifacts/publish
+      - run: dotnet build tests/LiveTyping -c Release
+      - name: Type
+        run: |
+          Set-WinUserLanguageList en-US, he-IL -Force
+          Start-Process artifacts\publish\Joya-layoutfixer.exe
+          Start-Sleep 12
+          $test = (Get-ChildItem tests\LiveTyping\bin -Recurse -Filter LiveTyping.exe | Select-Object -First 1).FullName
+          Start-Process $test -ArgumentList "$pwd\artifacts\live.txt", console -Wait
+          $report = Get-Content artifacts\live.txt -Encoding utf8
+          $report
+          Get-Content "$env:APPDATA\Joya-layoutfixer\log.txt"
+          if ($report -match '^FAIL|lost focus' -or -not ($report -match '^PASS')) { exit 1 }
+
   store-package:
     runs-on: windows-latest
     defaults: { run: { shell: pwsh } }

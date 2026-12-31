@@ -2,9 +2,9 @@ using System.Text;
 
 namespace LayoutFixer.Core;
 
-public readonly record struct KeyInput(int Vk, bool IsDown, bool Shift, bool Ctrl, bool Alt, bool Win, long TimeMs);
+public readonly record struct KeyInput(int Vk, bool IsDown, bool Shift, bool Ctrl, bool Alt, bool Win, long TimeMs, bool Caps = false);
 
-/// AutoFixAllowed already folds in: the user setting, excluded apps, elevated windows and Caps Lock.
+/// AutoFixAllowed already folds in: the user setting, excluded apps and elevated windows.
 /// Careful: a terminal or code editor. Only Space fixes (Enter would change a command as it runs, Tab completes names), the
 /// evidence must be stronger and nothing is fixed mid-word.
 /// LearningAllowed false: an undo still works but adds nothing to LearnedWords (the field may be a password field).
@@ -25,6 +25,9 @@ public sealed record ReplaceCommand(int Backspaces, string Text, Lang SwitchTo, 
 {
     /// What was on screen, for the activity list. Not part of equality.
     public string? Before { get; init; }
+
+    /// Caps Lock is on and has to go off. Not part of equality.
+    public bool CapsOff { get; init; }
 
     public bool Equals(ReplaceCommand? other) => other is not null && Backspaces == other.Backspaces && Text == other.Text
         && SwitchTo == other.SwitchTo && ReplayBlockedKey == other.ReplayBlockedKey;
@@ -66,6 +69,14 @@ public sealed class TypingSession
         public bool MidWordFixed { get; set; }
         /// The user declined a fix for this word (undid it): no detection until the word ends.
         public bool NoAutoFix { get; set; }
+        public bool HasCaps => Keys.Exists(key => key.Caps);
+
+        /// The screen now shows these keys as typed on <paramref name="lang"/> with Caps Lock off.
+        public void Retype(Lang lang)
+        {
+            Lang = lang;
+            for (int i = 0; i < Keys.Count; i++) Keys[i] = Keys[i] with { Caps = false };
+        }
     }
 
     /// Separator is what the user typed after the word and is still on screen after Replacement (" " or "" mid-word).
@@ -163,7 +174,7 @@ public sealed class TypingSession
 
             if (k.Vk is Vk.Space or Vk.Enter or Vk.Tab) return OnTerminator(k, ctx);
 
-            var stroke = new KeyStroke(k.Vk, k.Shift);
+            var stroke = new KeyStroke(k.Vk, k.Shift, k.Caps);
             if (!_map.IsPrintable(stroke))
             {
                 ResetCore();
@@ -179,7 +190,7 @@ public sealed class TypingSession
         if (_current.Keys.Count == 0) _current.Lang = _current.OriginalLang = ctx.CurrentLang;
         _current.Keys.Add(stroke);
 
-        if (!ctx.MidWordEnabled || ctx.Careful || !ctx.AutoFixAllowed || _current.MidWordFixed || _current.NoAutoFix || now < _pasteGuardUntil)
+        if (!ctx.MidWordEnabled || stroke.Caps || ctx.Careful || !ctx.AutoFixAllowed || _current.MidWordFixed || _current.NoAutoFix || now < _pasteGuardUntil)
             return KeyResult.PassThrough;
         var verdict = _detector.EvaluatePrefix(_current.Keys, _current.Lang);
         if (!verdict.Fix) return KeyResult.PassThrough;
@@ -214,7 +225,7 @@ public sealed class TypingSession
             && word.Lang == ctx.CurrentLang)
         {
             word.Verdict = _detector.Evaluate(word.Keys, word.Lang, ctx.Careful, ctx.Careful ? 0 : _lean);
-            if (!word.Verdict.Neutral) _lean = word.Verdict.Fix ? -MostAgainstFix : NextLean(_lean, word.Verdict.Evidence);
+            if (word.Verdict.Fix || !(word.Verdict.Neutral || word.Verdict.CapsOff)) _lean = word.Verdict.Fix ? -MostAgainstFix : NextLean(_lean, word.Verdict.Evidence);
             if (word.Verdict.Fix) command = BuildAutoFix(word, undoable: isSpace);
         }
         else if (word.MidWordFixed && isSpace && !word.NoAutoFix)
@@ -256,7 +267,7 @@ public sealed class TypingSession
 
         int first = _recent.Count;
         while (first > 0 && _recent.Count - first < MaxBackCorrected && _recent[first - 1] is { Verdict.Borderline: true, Separator: " " } candidate
-            && candidate.Verdict.Target == verdict.Target && candidate.Lang != verdict.Target) first--;
+            && candidate.Verdict.Target == verdict.Target && (candidate.Lang != verdict.Target || candidate.Verdict.CapsOff)) first--;
         if (first > 0)
         {
             // Something before the run was typed on purpose on this layout, so only words that lean the other way follow.
@@ -270,15 +281,15 @@ public sealed class TypingSession
             var previous = _recent[i];
             oldText = _map.Render(previous.Keys, previous.Lang) + " " + oldText;
             newText = previous.Verdict.Replacement + " " + newText;
-            previous.Lang = verdict.Target;
+            previous.Retype(verdict.Target);
             previous.AutoFixed = true;
         }
 
         // For a back-corrected pair only the second word is learned: the borderline first word never fires alone.
         _lastAuto = undoable ? new LastAuto(oldText, newText, word.Lang, TokenFilter.Core(original), " ") : null;
-        word.Lang = verdict.Target;
+        word.Retype(verdict.Target);
         word.AutoFixed = true;
-        return new ReplaceCommand(oldText.Length, newText, verdict.Target, ReplayBlockedKey: true) { Before = oldText };
+        return new ReplaceCommand(oldText.Length, newText, verdict.Target, ReplayBlockedKey: true) { Before = oldText, CapsOff = verdict.CapsOff };
     }
 
     /// Called by the app after the manual hotkey when there was no selected text to convert.
@@ -303,18 +314,19 @@ public sealed class TypingSession
 
         string separator = isCurrent ? "" : word.Separator;
         string old = _map.Render(word.Keys, word.Lang);
-        var target = word.Lang.Other();
-        string converted = _map.Render(word.Keys, target);
+        bool caps = word.HasCaps;
+        var target = caps ? Lang.He : word.Lang.Other(); // capitals mean Caps Lock was on by mistake, on either layout
+        string converted = _map.Render(LayoutMap.WithoutCaps(word.Keys), target);
 
         string core = TokenFilter.Core(old);
-        LearnAction? teach = learn && !word.AutoFixed && core.Length >= 2 && !_detector.For(word.Lang).IsKnown(core)
+        LearnAction? teach = learn && !caps && !word.AutoFixed && core.Length >= 2 && !_detector.For(word.Lang).IsKnown(core)
             ? new LearnAction(LearnKind.ManualFix, word.Lang, core)
             : null;
 
-        word.Lang = target;
+        word.Retype(target);
         if (isCurrent) word.NoAutoFix = true; // the user chose this layout for the word: never flip it back
         _lastManualTarget = target;
-        return new ReplaceCommand(old.Length + separator.Length, converted + separator, target, false, teach);
+        return new ReplaceCommand(old.Length + separator.Length, converted + separator, target, false, teach) { CapsOff = caps };
     }
 
     private ReplaceCommand? ExtendManual(Lang target)
@@ -323,15 +335,17 @@ public sealed class TypingSession
         if (_current.Keys.Count > 0) words.Add(_current);
         var oldText = new StringBuilder();
         var newText = new StringBuilder();
+        bool caps = false;
         foreach (var word in words)
         {
+            caps |= word.HasCaps;
             string separator = ReferenceEquals(word, _current) ? "" : word.Separator;
             oldText.Append(_map.Render(word.Keys, word.Lang)).Append(separator);
+            word.Retype(target);
             newText.Append(_map.Render(word.Keys, target)).Append(separator);
-            word.Lang = target;
         }
         if (oldText.ToString() == newText.ToString()) return null;
-        return new ReplaceCommand(oldText.Length, newText.ToString(), target, false);
+        return new ReplaceCommand(oldText.Length, newText.ToString(), target, false) { CapsOff = caps };
     }
 
     private KeyResult OnBackspace(bool learn)

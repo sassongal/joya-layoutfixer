@@ -42,7 +42,15 @@ internal static class Program
         password.Focus();
         await Task.Delay(900);
         await Run(password, "akuo", "akuo", en); // "שלום" on the English layout: a password must stay exactly as typed
-        report.AppendLine($"{passed} of {cases.Length + 1}");
+        box.Focus();
+        await Task.Delay(900);
+        foreach (var (text, start) in new[] { ("שלום מה שלומך היום", en), ("שלום מה שלומך היום", he), ("Hello there my friend", en) })
+        {
+            if (!Control.IsKeyLocked(Keys.CapsLock)) Tap(0x14, false); // left on by mistake; the app has to turn it off
+            await Run(box, text, text, start);
+            if (Control.IsKeyLocked(Keys.CapsLock)) { report.AppendLine("FAIL  Caps Lock is still on"); Tap(0x14, false); }
+        }
+        report.AppendLine($"{passed} of {cases.Length + 4}");
         foreach (var app in args.Skip(1))
         {
             File.WriteAllText(args[0], report.ToString(), Encoding.UTF8);

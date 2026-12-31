@@ -523,14 +523,14 @@ internal sealed class Engine : IDisposable
 
         bool capsLock = (Win32.GetKeyState(Vk.Capital) & 1) != 0;
         var input = new KeyInput(key.Vk, key.IsDown, (mods & ModifierMask.Shift) != 0, (mods & ModifierMask.Ctrl) != 0,
-            (mods & ModifierMask.Alt) != 0, (mods & ModifierMask.Win) != 0, time);
+            (mods & ModifierMask.Alt) != 0, (mods & ModifierMask.Win) != 0, time, capsLock);
         bool careful = _guard.IsCareful;
         // Nothing typed in a possible password field reaches settings.json. A terminal never says it is asking for one.
         bool learn = _guard.IsConfirmedNotPassword && !careful;
         // After a forced release that abandoned a job, or while a release is on its way, nothing new is scheduled:
         // keys pass through and nothing is held.
         bool paused = _workerStuck || _gate.IsReleasing;
-        var context = new TypingContext(lang.Value, _settings.AutoFixEnabled && _guard.AutoFixAllowed && !capsLock && !paused && PausedUntil is null,
+        var context = new TypingContext(lang.Value, _settings.AutoFixEnabled && _guard.AutoFixAllowed && !paused && PausedUntil is null,
             _settings.MidWordFix, learn, careful);
 
         long started = Stopwatch.GetTimestamp();
@@ -666,7 +666,7 @@ internal sealed class Engine : IDisposable
                 reset = true;
                 return;
             }
-            InputSender.Replace(command.Backspaces, command.Text, _physicalMods, blockedInBatch ? blocked : null);
+            InputSender.Replace(command.Backspaces, command.Text, _physicalMods, blockedInBatch ? blocked : null, command.CapsOff);
             typed = true;
             blockedSent = blockedInBatch;
             _session.ApplyLearning(command); // an undo teaches never-fix only once it was typed
@@ -753,7 +753,7 @@ internal sealed class Engine : IDisposable
                 reset = true;
                 return;
             }
-            InputSender.Replace(command.Backspaces, command.Text, _physicalMods);
+            InputSender.Replace(command.Backspaces, command.Text, _physicalMods, trailing: null, command.CapsOff);
             _session.ApplyLearning(command); // only now that the conversion was typed
             if (!SafeToInject(target, autoFix: false))
             {

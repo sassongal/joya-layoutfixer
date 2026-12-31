@@ -9,6 +9,9 @@ public sealed record Verdict(bool Fix, Lang Target, string Replacement, bool Bor
     /// A number: it says nothing about the language, so the words around it decide.
     public bool Neutral { get; init; }
 
+    /// Caps Lock was on by mistake: it goes off with the fix. The target may then be the layout the word was typed on.
+    public bool CapsOff { get; init; }
+
     /// How much likelier the replacement is than the typed word (natural log). 0 when no <see cref="WordModel"/> judged it.
     public double Evidence { get; init; }
 }
@@ -26,6 +29,7 @@ public sealed class Detector
     private const double WeakKnown = -2.5, WeakUnknown = 4; // worth remembering in case the next word confirms it
     private const double DefaultMargin = 0.5;
     private const double CarefulExtra = 3;
+    private const double CapsExtra = 3; // capitals may be an acronym that is in no list
 
     private readonly WordModel? _enModel, _heModel;
 
@@ -62,6 +66,7 @@ public sealed class Detector
     public Verdict Evaluate(IReadOnlyList<KeyStroke> keys, Lang typedIn, bool careful = false, double lean = 0)
     {
         if (keys.Count == 0) return Verdict.None;
+        if (keys.Any(key => key.Caps)) return careful ? Verdict.None : EvaluateCaps(keys, typedIn);
         var target = typedIn.Other();
         string typed = _map.Render(keys, typedIn);
         string alt = _map.Render(keys, target);
@@ -99,6 +104,29 @@ public sealed class Detector
         return longEnough && clearMargin
             ? new Verdict(true, target, alt, false)
             : new Verdict(false, target, alt, true);
+    }
+
+    /// Typed with Caps Lock on. Capitals are often meant, so only two clear cases count: "hELLO", which nobody types on purpose,
+    /// and capitals that spell a Hebrew word ("AKUO"), whichever layout was on.
+    private Verdict EvaluateCaps(IReadOnlyList<KeyStroke> keys, Lang typedIn)
+    {
+        if (_enModel is null || _heModel is null || !keys.All(key => key.Caps)) return Verdict.None;
+        var plain = LayoutMap.WithoutCaps(keys);
+        string english = _map.Render(plain, Lang.En), hebrew = _map.Render(plain, Lang.He);
+        string englishCore = TokenFilter.Core(english), hebrewCore = TokenFilter.Core(hebrew);
+        if (_learned.IsNeverFix(typedIn, TokenFilter.Core(_map.Render(keys, typedIn)))) return Verdict.None;
+
+        if (keys[0].Shift)
+            return typedIn == Lang.En && englishCore.Length >= 4 && !keys.Skip(1).Any(key => key.Shift) && _enModel.Judge(englishCore).Known
+                ? new Verdict(true, Lang.En, english, false) { CapsOff = true } : Verdict.None;
+        if (keys.Any(key => key.Shift) || hebrewCore.Length < 2 || !hebrewCore.All(char.IsLetter) || TokenFilter.LooksLikeCode(english)) return Verdict.None;
+
+        var (hebrewP, known) = _heModel.Judge(hebrewCore);
+        var (englishP, isEnglish) = _enModel.Judge(englishCore);
+        double evidence = hebrewP - englishP;
+        if (!known || evidence <= WeakKnown) return Verdict.None;
+        bool fix = hebrewCore.Length >= 4 && evidence >= (isEnglish ? TypedIsAWord : KnownWord) + CapsExtra;
+        return new Verdict(fix, Lang.He, hebrew, !fix) { Evidence = evidence, CapsOff = true };
     }
 
     /// Digits, with at most one punctuation mark after them.

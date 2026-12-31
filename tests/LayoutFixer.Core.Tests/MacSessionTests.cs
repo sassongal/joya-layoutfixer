@@ -26,10 +26,11 @@ public sealed class MacSessionTests : IDisposable
     {
         var mac = new MacSession(SettingsFile, file => new StreamReader(Path.Combine(AppContext.BaseDirectory, "data", file)));
         var standard = LayoutMap.CreateStandard();
-        foreach (bool shift in new[] { false, true })
+        foreach (var mods in new[] { MacModifiers.None, MacModifiers.Shift, MacModifiers.CapsLock, MacModifiers.Shift | MacModifiers.CapsLock })
             foreach (var lang in new[] { Lang.En, Lang.He })
                 for (int code = 0; code < 51; code++)
-                    if (standard.TryGetChar(lang, new KeyStroke(MacKeys.ToVk(code), shift), out char ch)) mac.AddKey(lang, code, shift, ch);
+                    if (standard.TryGetChar(lang, new KeyStroke(MacKeys.ToVk(code), mods.HasFlag(MacModifiers.Shift), mods.HasFlag(MacModifiers.CapsLock)), out char ch))
+                        mac.AddKey(lang, code, mods, ch);
         return mac;
     }
 
@@ -153,12 +154,18 @@ public sealed class MacSessionTests : IDisposable
         again.Flush();
     }
 
-    [Theory]
-    [InlineData(MacModifiers.CapsLock, false)]
-    [InlineData(MacModifiers.None, true)]
-    public void Caps_lock_and_pause_stop_fixing(MacModifiers mods, bool paused)
+    [Fact]
+    public void Pause_stops_fixing()
     {
-        foreach (int code in new[] { 0, 40, 32, 31, Space }) Assert.Equal(MacAction.Pass, Press(code, mods, paused));
+        foreach (int code in new[] { 0, 40, 32, 31, Space }) Assert.Equal(MacAction.Pass, Press(code, paused: true));
+    }
+
+    [Fact]
+    public void Caps_lock_left_on_goes_off_with_the_fix()
+    {
+        foreach (int code in new[] { 0, 40, 32, 31 }) Press(code, MacModifiers.CapsLock);
+        Assert.Equal(MacAction.EditThenKey, _mac.Key(Space, true, MacModifiers.CapsLock, _lang, false, _time += 40));
+        Assert.Equal((4, "שלום", true), (_mac.Edit!.Backspaces, _mac.Edit.Text, _mac.Edit.CapsOff));
     }
 
     [Theory]

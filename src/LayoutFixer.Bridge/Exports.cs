@@ -27,8 +27,8 @@ internal static unsafe class Exports
     }
 
     [UnmanagedCallersOnly(EntryPoint = "joya_add_key", CallConvs = [typeof(CallConvCdecl)])]
-    private static void AddKey(int hebrew, int keyCode, int shift, ushort ch) =>
-        Do(s => s.AddKey(hebrew != 0 ? Lang.He : Lang.En, keyCode, shift != 0, (char)ch));
+    private static void AddKey(int hebrew, int keyCode, int modifiers, ushort ch) =>
+        Do(s => s.AddKey(hebrew != 0 ? Lang.He : Lang.En, keyCode, (MacModifiers)modifiers, (char)ch));
 
     [UnmanagedCallersOnly(EntryPoint = "joya_char", CallConvs = [typeof(CallConvCdecl)])]
     private static ushort CharFor(int hebrew, int keyCode, int shift) =>
@@ -59,6 +59,10 @@ internal static unsafe class Exports
     }
 
     /// What was on screen before the pending edit, for the check that a terminal shows it.
+    /// 1: Caps Lock is on by mistake and has to go off with the pending edit.
+    [UnmanagedCallersOnly(EntryPoint = "joya_edit_caps_off", CallConvs = [typeof(CallConvCdecl)])]
+    private static int EditCapsOff() => _session?.Edit is { CapsOff: true } ? 1 : 0;
+
     [UnmanagedCallersOnly(EntryPoint = "joya_edit_before", CallConvs = [typeof(CallConvCdecl)])]
     private static int EditBefore(char* text, int capacity) => Copy(_session?.Edit?.Before ?? "", text, capacity);
 

@@ -15,7 +15,7 @@ public sealed class LayoutMap
     public void Add(Lang lang, KeyStroke key, char ch)
     {
         _toChar[(int)lang][key] = ch;
-        _toKey[(int)lang].TryAdd(ch, key);
+        if (!key.Caps) _toKey[(int)lang].TryAdd(ch, key);
     }
 
     public bool TryGetChar(Lang lang, KeyStroke key, out char ch) => _toChar[(int)lang].TryGetValue(key, out ch);
@@ -34,6 +34,9 @@ public sealed class LayoutMap
             if (TryGetChar(lang, key, out var c)) sb.Append(c);
         return sb.ToString();
     }
+
+    /// The same keys as if Caps Lock had been off.
+    public static List<KeyStroke> WithoutCaps(IEnumerable<KeyStroke> keys) => [.. keys.Select(key => key with { Caps = false })];
 
     public List<KeyStroke> ToKeys(string text, Lang lang)
     {
@@ -96,6 +99,11 @@ public sealed class LayoutMap
             map.Add(Lang.En, new(vk, true), enShift);
             map.Add(Lang.He, new(vk, false), he);
         }
+        // Caps Lock turns Shift around on letters and changes nothing else. On the Hebrew layout it prints English capitals.
+        foreach (var lang in new[] { Lang.En, Lang.He })
+            foreach (int vk in Enumerable.Range(0x30, 10).Concat(Enumerable.Range(0x41, 26)).Concat(oem.Select(key => key.Vk)))
+                foreach (bool shift in new[] { false, true })
+                    if (map.TryGetChar(lang, new(vk, shift ^ vk is >= 0x41 and <= 0x5A), out char ch)) map.Add(lang, new(vk, shift, Caps: true), ch);
         return map;
     }
 }

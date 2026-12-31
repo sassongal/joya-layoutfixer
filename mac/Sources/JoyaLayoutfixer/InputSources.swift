@@ -50,11 +50,11 @@ final class InputSources {
 
     /// Tells the engine what every key prints, unshifted keys first (it prefers the first key that gives a character).
     private func teachKeys() {
-        for shift in [false, true] {
+        for modifiers in [0, JOYA_SHIFT, JOYA_CAPS_LOCK, JOYA_SHIFT | JOYA_CAPS_LOCK] {
             for (source, isHebrew) in [(english!, false), (hebrew!, true)] {
                 for code in 0...50 {
-                    if let ch = Self.character(source, code: UInt16(code), shift: shift) {
-                        joya_add_key(isHebrew ? 1 : 0, Int32(code), shift ? 1 : 0, ch)
+                    if let ch = Self.character(source, code: UInt16(code), modifiers: modifiers) {
+                        joya_add_key(isHebrew ? 1 : 0, Int32(code), modifiers, ch)
                     }
                 }
             }
@@ -66,15 +66,16 @@ final class InputSources {
         return (Unmanaged<CFArray>.fromOpaque(pointer).takeUnretainedValue() as? [String])?.first
     }
 
-    private static func character(_ source: TISInputSource, code: UInt16, shift: Bool) -> UInt16? {
+    private static func character(_ source: TISInputSource, code: UInt16, modifiers: Int32) -> UInt16? {
         guard let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
         let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
         guard let bytes = CFDataGetBytePtr(data) else { return nil }
+        let state = (modifiers & JOYA_SHIFT != 0 ? shiftKey >> 8 : 0) | (modifiers & JOYA_CAPS_LOCK != 0 ? alphaLock >> 8 : 0)
         var deadKeys: UInt32 = 0
         var length = 0
         var characters = [UInt16](repeating: 0, count: 4)
         let status = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) {
-            UCKeyTranslate($0, code, UInt16(kUCKeyActionDown), shift ? UInt32(shiftKey >> 8) : 0, UInt32(LMGetKbdType()),
+            UCKeyTranslate($0, code, UInt16(kUCKeyActionDown), UInt32(state), UInt32(LMGetKbdType()),
                            OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, 4, &length, &characters)
         }
         // Return, Tab and Space end words and are handled by the engine itself.

@@ -39,16 +39,17 @@ internal static class LayoutReader
         var mapped = new int[2];
         foreach (var (lang, hkl) in new[] { (Lang.En, english), (Lang.He, hebrew) })
             foreach (var vk in WordKeys)
-                foreach (var shift in new[] { false, true })
+                foreach (var (shift, caps) in new[] { (false, false), (true, false), (false, true), (true, true) })
                 {
+                    state[0x14] = caps ? (byte)1 : (byte)0;
                     state[0x10] = shift ? (byte)0x80 : (byte)0;
                     buffer.Clear();
                     uint scan = Win32.MapVirtualKeyEx((uint)vk, 0, hkl);
                     int written = Win32.ToUnicodeEx((uint)vk, scan, state, buffer, buffer.Capacity, Win32.TOUNICODE_NO_STATE_CHANGE, hkl);
                     if (written == 1 && !char.IsControl(buffer[0]))
                     {
-                        map.Add(lang, new KeyStroke(vk, shift), buffer[0]);
-                        mapped[(int)lang]++;
+                        map.Add(lang, new KeyStroke(vk, shift, caps), buffer[0]);
+                        if (!caps) mapped[(int)lang]++;
                     }
                 }
         // Layout handles and counts only: never characters.

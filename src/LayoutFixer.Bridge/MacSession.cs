@@ -74,11 +74,14 @@ public sealed class MacSession
     }
 
     /// The characters the Mac really prints, read from its keyboard layouts. Add keys without Shift first.
-    public void AddKey(Lang lang, int keyCode, bool shift, char ch) => _map.Add(lang, new KeyStroke(MacKeys.ToVk(keyCode), shift), ch);
+    public void AddKey(Lang lang, int keyCode, MacModifiers mods, char ch) => _map.Add(lang, Stroke(keyCode, mods), ch);
 
     /// What this key prints on that layout, or 0. Used for keys pressed before the Mac has finished switching layouts.
     public char CharFor(Lang lang, int keyCode, bool shift) =>
         _map.TryGetChar(lang, new KeyStroke(MacKeys.ToVk(keyCode), shift), out char ch) ? ch : '\0';
+
+    private static KeyStroke Stroke(int keyCode, MacModifiers mods) =>
+        new(MacKeys.ToVk(keyCode), mods.HasFlag(MacModifiers.Shift), mods.HasFlag(MacModifiers.CapsLock));
 
     public void Reset()
     {
@@ -92,8 +95,8 @@ public sealed class MacSession
         if (_mode == AppMode.Off) paused = true;
         bool careful = _mode == AppMode.Careful;
         var input = new KeyInput(MacKeys.ToVk(keyCode), isDown, mods.HasFlag(MacModifiers.Shift), mods.HasFlag(MacModifiers.Command),
-            mods.HasFlag(MacModifiers.Option), mods.HasFlag(MacModifiers.Control), timeMs);
-        var context = new TypingContext(lang, _settings.AutoFixEnabled && !paused && !mods.HasFlag(MacModifiers.CapsLock),
+            mods.HasFlag(MacModifiers.Option), mods.HasFlag(MacModifiers.Control), timeMs, mods.HasFlag(MacModifiers.CapsLock));
+        var context = new TypingContext(lang, _settings.AutoFixEnabled && !paused,
             _settings.MidWordFix, LearningAllowed: !careful, careful);
         var result = _session.OnKey(input, context);
         if (result.ManualRequested) return MacAction.Manual;

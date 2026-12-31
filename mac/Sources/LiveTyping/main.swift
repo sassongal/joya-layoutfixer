@@ -1,8 +1,10 @@
 // Presses real keys into a real window while Joya-layoutfixer runs, and compares what appears. Usage: LiveTyping <report file>
 import AppKit
 import Carbon
+import IOKit
+import IOKit.hidsystem
 
-struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32; var selected = "" }
+struct Check { let name: String, startHebrew: Bool, keys: String, expected: String, secure: Bool, gapMs: UInt32; var selected = "", caps = false }
 
 let letters: [Character: CGKeyCode] = Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz,./;' \n\u{8}",
     [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 43, 47, 44, 41, 39, 49, 36, 51]))
@@ -19,6 +21,8 @@ let checks = [
     Check(name: "Delete undoes", startHebrew: false, keys: "akuo \u{8}", expected: "akuo ", secure: false, gapMs: 60),
     Check(name: "two Shift taps convert", startHebrew: false, keys: "zzz⇧", expected: "זזז", secure: false, gapMs: 40),
     Check(name: "two Shift taps convert selected text", startHebrew: true, keys: "⇧", expected: "hello world", secure: false, gapMs: 40, selected: "יקךךם ׳םרךג"),
+    Check(name: "Caps Lock left on, English layout", startHebrew: false, keys: "akuo nv akunl ", expected: "שלום מה שלומך ", secure: false, gapMs: 40, caps: true),
+    Check(name: "Caps Lock left on, Hebrew layout", startHebrew: true, keys: "akuo nv akunl ", expected: "שלום מה שלומך ", secure: false, gapMs: 40, caps: true),
     Check(name: "a password field is left alone", startHebrew: false, keys: "akuo nv ", expected: "akuo nv ", secure: true, gapMs: 40),
 ]
 
@@ -65,14 +69,17 @@ final class Host: NSObject, NSApplicationDelegate {
             Thread.sleep(forTimeInterval: 0.8)
             click() // a click starts a new word, as it does for a person
             if !check.selected.isEmpty { DispatchQueue.main.sync { field.selectAll(nil) } }
+            if check.caps { setCapsLock(true) }
             for key in check.keys {
                 if key == doubleShift { for _ in 0..<2 { shift() } } else { press(letters[key]!, check.gapMs) }
             }
             Thread.sleep(forTimeInterval: 0.8)
             let shown = DispatchQueue.main.sync { check.secure ? (password.currentEditor()?.string ?? password.stringValue) : field.string }
-            let ok = shown == check.expected
+            let capsStuck = CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
+            if capsStuck { setCapsLock(false) }
+            let ok = shown == check.expected && !capsStuck
             if !ok { failed += 1 }
-            say("\(ok ? "ok  " : "FAIL") \(check.name)\(ok ? "" : ": got \(shown.debugDescription), expected \(check.expected.debugDescription)")")
+            say("\(ok ? "ok  " : "FAIL") \(check.name)\(ok ? "" : ": got \(shown.debugDescription), expected \(check.expected.debugDescription)\(capsStuck ? ", Caps Lock is still on" : "")")")
         }
         var total = checks.count
         OtherApps(english: english, hebrew: hebrew, press: press) { name, ok, detail in
@@ -92,9 +99,20 @@ final class Host: NSObject, NSApplicationDelegate {
 
     func press(_ code: CGKeyCode, _ gapMs: UInt32) {
         for down in [true, false] {
-            CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!.post(tap: .cghidEventTap)
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!
+            if CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift) { event.flags.insert(.maskAlphaShift) }
+            event.post(tap: .cghidEventTap)
             usleep(gapMs * 500)
         }
+    }
+
+    func setCapsLock(_ on: Bool) {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
+        var connection: io_connect_t = 0
+        IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &connection)
+        IOHIDSetModifierLockState(connection, Int32(kIOHIDCapsLockState), on)
+        IOServiceClose(connection)
+        Thread.sleep(forTimeInterval: 0.4)
     }
 
     func shift() {

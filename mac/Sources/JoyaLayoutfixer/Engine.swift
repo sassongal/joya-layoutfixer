@@ -19,6 +19,7 @@ final class Engine {
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var settleUntil: Int64 = 0
+    private var capsOffUntil: Int64 = 0
     private(set) var appId = ""
     private(set) var appName = ""
     private(set) var appMode = JOYA_APP_NORMAL
@@ -94,8 +95,9 @@ final class Engine {
             return pass
         }
 
+        if self.now(event) < capsOffUntil { event.flags.remove(.maskAlphaShift) } // pressed before Caps Lock really went off
         let code = Int32(event.getIntegerValueField(.keyboardEventKeycode))
-        let now = Int64(event.timestamp / 1_000_000)
+        let now = self.now(event)
         let modifiers = Self.modifiers(event.flags)
         let isDown = type == .keyDown || (type == .flagsChanged && Self.isPressed(code, event.flags))
         let action = joya_key(code, isDown ? 1 : 0, modifiers, hebrew ? 1 : 0, isPaused ? 1 : 0, now)
@@ -117,11 +119,17 @@ final class Engine {
         }
     }
 
+    private func now(_ event: CGEvent) -> Int64 { Int64(event.timestamp / 1_000_000) }
+
     private func typeEdit(_ proxy: CGEventTapProxy, _ now: Int64) {
         var backspaces: Int32 = 0, hebrew: Int32 = 0
         let text = Self.text { joya_edit(&backspaces, &hebrew, $0, $1) }
         for _ in 0..<backspaces { press(proxy, Self.deleteKey, nil) }
         for unit in text.utf16 { press(proxy, 0, unit) }
+        if joya_edit_caps_off() != 0 {
+            capsOffUntil = now + Self.layoutSettleMs
+            CapsLock.turnOff()
+        }
         joya_applied()
         guard sources.hebrewIsActive != (hebrew != 0) else { return }
         settleUntil = now + Self.layoutSettleMs

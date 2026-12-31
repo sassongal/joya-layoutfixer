@@ -17,12 +17,13 @@ static const int32_t JOYA_APP_CAREFUL = 1;
 static const int32_t JOYA_APP_OFF = 2;
 
 int32_t joya_start(const char *settings_file);
-void joya_add_key(int32_t hebrew, int32_t key_code, int32_t shift, uint16_t ch);
+void joya_add_key(int32_t hebrew, int32_t key_code, int32_t modifiers, uint16_t ch);
 uint16_t joya_char(int32_t hebrew, int32_t key_code, int32_t shift);
 int32_t joya_key(int32_t key_code, int32_t is_down, int32_t modifiers, int32_t hebrew, int32_t paused, int64_t time_ms);
 int32_t joya_manual(int64_t time_ms);
 int32_t joya_convert(const uint16_t *text, int32_t length);
 int32_t joya_edit(int32_t *backspaces, int32_t *hebrew, uint16_t *text, int32_t capacity);
+int32_t joya_edit_caps_off(void);
 int32_t joya_edit_before(uint16_t *text, int32_t capacity);
 void joya_applied(void);
 void joya_declined(void);
