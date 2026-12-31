@@ -18,10 +18,12 @@ screen, only to check that what you type is visible, so that it leaves hidden pa
   app window. Nothing is learned in password fields, terminals or code editors.
 - A log of timings and errors. It never contains what you typed.
 
+On a Mac the settings are in `~/Library/Application Support/Joya-layoutfixer`, and there is no log.
+
 **What it does not touch.** Password fields are skipped. When the app cannot tell whether a field is a password field, it does
 nothing until it can.
 
-**Clipboard.** Converting selected text by hand copies it and pastes the result, then puts your clipboard back.
+**Clipboard (Windows).** Converting selected text by hand copies it and pastes the result, then puts your clipboard back.
 
 **Removing your data.** Uninstall the app and delete the folder `%APPDATA%\Joya-layoutfixer`. The Microsoft Store version keeps
 its files inside its own package, and Windows deletes them when you uninstall.
@@ -41,6 +43,6 @@ its files inside its own package, and Windows deletes them when you uninstall.
 
 **הלוח.** המרה ידנית של טקסט מסומן מעתיקה אותו, מדביקה את התוצאה ומחזירה ללוח את מה שהיה בו.
 
-**מחיקה.** מסירים את התוכנה ומוחקים את התיקייה `%APPDATA%\Joya-layoutfixer`. בגרסת Microsoft Store הכול נמחק עם ההסרה.
+**מחיקה.** מסירים את התוכנה ומוחקים את התיקייה `%APPDATA%\Joya-layoutfixer`. בגרסת Microsoft Store הכול נמחק עם ההסרה. ב-Mac ההגדרות נמצאות ב-`~/Library/Application Support/Joya-layoutfixer`, ואין יומן.
 
 </div>

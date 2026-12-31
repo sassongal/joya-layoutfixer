@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- First working Mac app, built from source for now: fixes as you type, undo, double Shift, careful mode in terminals, per-app modes
+- Project documents for contributors and coding agents
+
 ## 2.2.0 (2026-12-31)
 
 - Hidden passwords and passphrases in Windows Terminal and the classic console are left alone, also when they contain spaces

@@ -77,7 +77,7 @@ Every word you type is read twice: as it appears, and as it would look on the ot
 - **Names and rare words** may need a double Shift the first times. Convert a word by hand twice and it is fixed automatically from then on.
 - **Hidden passwords in a terminal** are left alone in Windows Terminal and the classic console: when what you type does not appear on screen, nothing is fixed. Other terminals, and terminals inside code editors, do not let the app check. There, pause it before typing a passphrase that has spaces.
 - **Windows running as administrator** are not reachable from a normal app, so nothing is fixed there.
-- **Windows only.** A Mac version is being explored. The detection engine is already separate from the Windows parts.
+- **The Mac app is not released yet.** It works in our automated tests on macOS 15, 26 and 27 and is being tried on real computers. You can [build it yourself](#build-it-yourself).
 
 ## Questions
 
@@ -112,17 +112,22 @@ dotnet test tests/LayoutFixer.Core.Tests
 dotnet run --project src/LayoutFixer.App -- --window
 ```
 
+On a Mac, with Xcode and the .NET 10 SDK, run `mac/build.sh`. The app appears in `artifacts/mac`.
+
 | Folder | What is in it |
 |---|---|
 | `src/LayoutFixer.Core` | Detection, learning and undo. Plain C# with no Windows code |
 | `src/LayoutFixer.App` | Keyboard hook, password detection, typing the fix, tray icon |
 | `src/LayoutFixer.Window` | The settings window |
-| `tests` | 268 automated tests, plus a test that types into real apps |
+| `src/LayoutFixer.Bridge`, `mac` | The Mac app: the same engine, with a menu bar app in Swift |
+| `tests` | 284 automated tests, plus tests that type into real apps on Windows and Mac |
 | `store` | The Microsoft Store package and its texts |
 
 ## Contributing
 
 The most useful thing you can send is a word: one it missed, or one it changed by mistake. See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems go through [SECURITY.md](SECURITY.md).
+
+How it is built and why: [architecture](docs/ARCHITECTURE.md), [how a word is judged](docs/DETECTION.md), [testing](docs/TESTING.md), [decisions](docs/decisions/README.md) and the [roadmap](docs/ROADMAP.md). Coding agents start with [AGENTS.md](AGENTS.md).
 
 If it saves you some retyping, a ⭐ helps other people find it.
 

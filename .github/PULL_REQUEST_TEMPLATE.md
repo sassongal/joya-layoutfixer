@@ -1,5 +1,7 @@
 ## What changes for the person using the app
 
+## Where this stands (draft pull requests: what works, what does not, what is next)
+
 ## How it was checked
 
 - [ ] `dotnet test tests/LayoutFixer.Core.Tests` passes
