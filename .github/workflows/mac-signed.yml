@@ -1,0 +1,50 @@
+# The Mac app as people download it: signed with the owner's Developer ID and checked by Apple. Runs for a release, or by hand.
+# Without the five secrets (docs/RELEASING.md) it says so and makes nothing.
+name: Mac, signed
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  sign:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+    steps:
+      - name: Are the signing secrets set?
+        id: ready
+        run: |
+          if [ -n "$MAC_CERT_P12_BASE64" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Mac app skipped: signing secrets are not set, see docs/RELEASING.md"; fi
+      - if: steps.ready.outputs.yes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: 10.0.x }
+      - if: steps.ready.outputs.yes
+        run: mac/build.sh "$([[ "$GITHUB_REF" == refs/tags/v* ]] && echo "${GITHUB_REF_NAME#v}" || true)"
+      - name: Sign
+        if: steps.ready.outputs.yes
+        env:
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          keychain="$RUNNER_TEMP/sign.keychain-db" password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          base64 --decode <<< "$MAC_CERT_P12_BASE64" > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          mac/sign.sh
+      - name: Does it still work once signed?
+        if: steps.ready.outputs.yes
+        run: ditto -x -k artifacts/mac/Joya-layoutfixer-mac.zip artifacts/mac && mac/live-test-ci.sh
+      - if: steps.ready.outputs.yes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: mac-signed, path: artifacts/mac/Joya-layoutfixer-mac.zip, if-no-files-found: error }

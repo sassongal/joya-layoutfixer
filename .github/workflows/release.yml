@@ -6,7 +6,13 @@ permissions:
   id-token: write        # sign the statement that these files were built here
   attestations: write
 jobs:
+  mac:
+    uses: ./.github/workflows/mac-signed.yml
+    permissions: { contents: read }
+    secrets: inherit
+
   release:
+    needs: mac
     runs-on: windows-latest
     defaults: { run: { shell: pwsh } }
     env:
@@ -37,6 +43,9 @@ jobs:
           Start-Process (Split-Path $app | Join-Path -ChildPath unins000.exe) '/VERYSILENT' -Wait
           Start-Sleep 3
           if (Test-Path $app) { throw 'the uninstaller left the app behind' }
+      - name: The signed Mac app, when there is one
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: mac-signed, path: artifacts/release, merge-multiple: true }
       - name: Checksums
         run: |
           Get-ChildItem artifacts\release\Joya* | Get-FileHash | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content artifacts\release\SHA256SUMS.txt
@@ -48,5 +57,5 @@ jobs:
           $version = $env:GITHUB_REF_NAME.TrimStart('v')
           $log = (Get-Content CHANGELOG.md -Raw -Encoding utf8) -replace "`r", ''
           $notes = [regex]::Match($log, "(?ms)^## $([regex]::Escape($version))[^\n]*\n(.*?)(?=^## |\z)").Groups[1].Value.Trim()
-          "$notes`n`n**Install:** download ``Joya-layoutfixer-Setup.exe`` and run it. Windows may warn that the app is not signed; see the [README](https://github.com/$env:GITHUB_REPOSITORY#install)." | Set-Content notes.md -Encoding utf8
+          "$notes`n`n**Install on Windows:** download ``Joya-layoutfixer-Setup.exe`` and run it. Windows may warn that the app is not signed; see the [README](https://github.com/$env:GITHUB_REPOSITORY#install).$(if (Test-Path artifacts\release\Joya-layoutfixer-mac.zip) { "`n`n**Install on a Mac:** download ``Joya-layoutfixer-mac.zip``, open it and move the app to Applications." })" | Set-Content notes.md -Encoding utf8
           gh release create $env:GITHUB_REF_NAME (Get-ChildItem artifacts\release\*).FullName --title "Joya-layoutfixer $version" --notes-file notes.md

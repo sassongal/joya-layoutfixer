@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds artifacts/mac/Joya-layoutfixer.app and Joya-layoutfixer-mac.zip, for Apple silicon and Intel.
 # Usage: mac/build.sh [version]
-# Signs for this computer only, unless JOYA_SIGN_IDENTITY names a "Developer ID Application" certificate in the keychain.
+# Signed for this computer only. mac/sign.sh makes it ready for others.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${1:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/LayoutFixer.App/LayoutFixer.App.csproj)}"
@@ -33,11 +33,8 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/AppIcon.icns"
 
-identity="${JOYA_SIGN_IDENTITY:--}"
-options=(--force --sign "$identity")
-if [ "$identity" != "-" ]; then options+=(--options runtime --timestamp); fi
-codesign "${options[@]}" "$app/Contents/Frameworks/libjoyacore.dylib"
-codesign "${options[@]}" "$app"
+codesign --force --sign - "$app/Contents/Frameworks/libjoyacore.dylib"
+codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 
 # The typing test, as an app of its own so that macOS can give it permission.
